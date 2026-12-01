@@ -45,11 +45,19 @@ export default function PlatoonGraphics() {
     setParams(query, { replace: true })
   }
 
-  function openSchool(id) {
+  function periodSearch() {
     const query = new URLSearchParams(params)
     query.set('year', String(year))
     query.set('month', month)
-    navigate({ pathname: `/platoon-graphics/${id}`, search: query.toString() })
+    return query
+  }
+
+  function openSchool(id) {
+    navigate({ pathname: `/platoon-graphics/${id}`, search: periodSearch().toString() })
+  }
+
+  function closeSchool() {
+    navigate({ pathname: '/platoon-graphics', search: periodSearch().toString() })
   }
 
   async function onShare(school, graphic) {
@@ -157,6 +165,16 @@ export default function PlatoonGraphics() {
 
         {selected ? (
           <div className="mt-6">
+            <button
+              type="button"
+              onClick={closeSchool}
+              aria-label="Back to search"
+              className="mb-4 grid h-11 w-11 place-items-center rounded-full bg-card text-navy shadow-card ring-1 ring-line transition hover:bg-track"
+            >
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M15 18l-6-6 6-6" />
+              </svg>
+            </button>
             <div className="mb-4 flex flex-wrap items-center gap-3">
               <SchoolLogo school={selected} size={48} />
               <div className="min-w-0">
