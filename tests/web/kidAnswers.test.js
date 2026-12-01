@@ -6,11 +6,14 @@ import { COUNSELOR, TOPICS } from '../../src/data/kidQuestions.js'
 import { openingGreeting } from '../../src/lib/general613.js'
 import { defaultChatReply } from '../../src/lib/defaultChat.js'
 import { buildTraining, trainingCheshbon } from '../../src/lib/trainingBoard.js'
+import { OFF_TOPIC_REPLY } from '../../src/lib/topicGate.js'
+import { NO_MATCH_REPLY } from '../../src/lib/siteSearch.js'
 import {
   answerQuestion,
   answerSheet,
   ladderChangeReply,
   ladderConfirmedReply,
+  ladderStepReply,
   looksLikeEcho,
   parseSpokenLadder,
   voiceCommand,
@@ -189,6 +192,75 @@ test('a longer question that merely mentions training keeps its own answer', () 
   assert.equal(howLong.reply, 'It depends on your ladder. Ladder 8 finishes your training by 8th grade.')
   const medals = answerQuestion('my medals', soldier)
   assert.equal(medals.reply, 'No! Your missions and medals stay. A missed month just doesn\'t get a mission.')
+})
+
+const soldier = {
+  firstName: 'Soldier',
+  grade: '4',
+  childGradeLabel: '4th',
+  gradeLabel: '8th',
+  monthEn: 'Kislev',
+  monthHeb: 'Kislev',
+  ladder: 8,
+  progress: {
+    missionsTotal: 12,
+    current: { said: 20, quota: 40, minutes: 15, quotaLabel: 'מ', met: false },
+    medal: { current: { name: 'Red' }, next: { name: 'Orange' }, missionsToNext: 6 },
+  },
+  social: {
+    className: 'Grade 4a',
+    classRank: 3,
+    totalClasses: 10,
+    schoolName: 'Demo School',
+    needToPass: 2,
+  },
+  sMevorchim: { daysUntil: 12, hebDateLabel: '12 Kislev', monthEn: 'Kislev' },
+}
+
+test('my page questions use the existing sheet answer, including a couple of wordings', () => {
+  const same = (asked, canonical) => {
+    assert.equal(answerQuestion(asked, soldier).reply, answerQuestion(canonical, soldier).reply)
+  }
+  same('What do I need to say this month?', 'What do I say this month?')
+  same('How many kapitlach did I say so far?', 'How many have I said?')
+  same('How many kapitlach have I said?', 'How many have I said?')
+  same('How many did I say already?', 'How many have I said?')
+  same('How many do I have left?', 'How many are left?')
+  same('How many kapitlach are left?', 'How many are left?')
+  same('How many more do I have to say?', 'How many are left?')
+  assert.equal(answerQuestion('How many are left?', soldier).reply, 'Just 20 more kapitlach to go!')
+  same('Did I finish my mission?', 'Did I finish?')
+  same('Where do I type my kapitlach?', 'How do I put in my Tehillim?')
+  same('Where do I enter my kapitlach?', 'How do I put in my Tehillim?')
+  same('How do I save my minutes?', 'How do I put in my Tehillim?')
+  same('How do I save what I said?', 'How do I put in my Tehillim?')
+  same('I put in the wrong number, how do I fix it?', 'I typed the wrong number')
+  same('I entered the wrong number', 'I typed the wrong number')
+  same('What ladder am I on?', 'Which ladder am I on?')
+  same('Which ladder am I using?', 'Which ladder am I on?')
+  same('What medal am I up to?', 'What medal do I have?')
+  same('What medal have I earned?', 'What medal do I have?')
+  same('How many missions do I have?', 'How many missions do I have?')
+  same('What is my training?', 'What is My Tehillim Training?')
+  same("What's my training?", 'What is My Tehillim Training?')
+  same('Is my class a Perfect Platoon?', 'Is my class a Perfect Platoon?')
+  same('What place is my class in?', "What's my class rank?")
+  same('What place is my class?', "What's my class rank?")
+  same('When is the next Shabbos Mevorchim?', 'When is the next Shabbos Mevorchim?')
+  same('What happens if I miss a month?', 'Do I lose my medals if I miss?')
+  same('What if I miss a month?', 'Do I lose my medals if I miss?')
+  assert.equal(answerQuestion('What is a ladder?', soldier).reply.startsWith('A ladder is your training plan.'), true)
+  assert.equal(answerQuestion('How do I count my minutes?', soldier).reply, COUNSELOR)
+  assert.equal(answerQuestion('How many kapitlach are there?', soldier).reply.includes('150 kapitlach'), true)
+})
+
+test('an easier ladder still offers the next ladder, and unrelated questions do not hit the sheet', () => {
+  const step = ladderStepReply('Can I switch to an easier ladder?', soldier)
+  assert.match(step.reply, /switch you to ladder/)
+  assert.equal(answerQuestion("what's the weather", soldier), null)
+  assert.equal(answerQuestion('purple elephant juice', soldier), null)
+  assert.equal(defaultChatReply("what's the weather", soldier).reply, OFF_TOPIC_REPLY)
+  assert.equal(defaultChatReply('purple elephant juice', soldier).reply, NO_MATCH_REPLY)
 })
 
 test('yes and no are not sheet answers, and his own voice is an echo', () => {
