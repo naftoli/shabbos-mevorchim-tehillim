@@ -1,8 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { CAMPAIGN_YEAR } from '../../src/data/demo.js'
 import { quotaFor } from '../../src/data/ladders.js'
 import { COUNSELOR, TOPICS } from '../../src/data/kidQuestions.js'
 import { openingGreeting } from '../../src/lib/general613.js'
+import { defaultChatReply } from '../../src/lib/defaultChat.js'
+import { buildTraining, trainingCheshbon } from '../../src/lib/trainingBoard.js'
 import {
   answerQuestion,
   answerSheet,
@@ -82,6 +85,110 @@ test('a spoken ladder eight is ladder 8, and only a real ladder is confirmed', (
     ladderConfirmedReply(8),
     "Done! You're now on ladder 8. You're training to say the whole Tehillim by 8th grade. Hatzlacha!",
   )
+})
+
+test('My Tehillim Training points at the card and uses its own progress line', () => {
+  const progress = {
+    year: 5787,
+    yearStart: 'Tishrei',
+    months: [
+      { month: 'Tishrei', met: true, reported: true },
+      { month: 'Cheshvan', met: false, reported: true },
+    ],
+    missionHistory: { pre1a: { Nissan: 8 } },
+    current: { month: 'Cheshvan' },
+    missionsTotal: 99,
+  }
+  const soldier = {
+    ...meir,
+    grade: '1',
+    ladder: 8,
+    yearStart: 'Tishrei',
+    progress,
+  }
+  const board = buildTraining({
+    grade: '1',
+    ladder: 8,
+    months: progress.months,
+    priorMissions: 0,
+    history: progress.missionHistory,
+    year: 5787,
+    quotaGrid: null,
+    firstMonth: 'Tishrei',
+    anchorMonth: 'Cheshvan',
+  })
+  const tally = trainingCheshbon(board)
+  const reply = [
+    'It\'s on your page under “My Tehillim Training.”',
+    'Ladder 8 · every Shabbos Mevorchim, plus Rosh Hashana and Yom Kippur, through the grade this ladder finishes.',
+    `${tally.earned} earned · ${tally.total} missions on this ladder`,
+  ].join(' ')
+  assert.ok(tally.earned > 0)
+  assert.notEqual(tally.earned, progress.missionsTotal)
+  const asks = [
+    'My Tehillim Training',
+    'my tehillim training',
+    'training',
+    'my training',
+    'tehillim training',
+    'What is My Tehillim Training?',
+    "What's my Tehillim training?",
+    'what is training',
+    'the training',
+    'my training please',
+  ]
+  for (const ask of asks) {
+    const found = answerQuestion(ask, soldier)
+    assert.equal(found.reply, reply, ask)
+    assert.equal(found.shimmy, false)
+    assert.equal(defaultChatReply(ask, soldier).reply, reply, ask)
+  }
+  assert.match(reply, /earned · \d+ missions on this ladder$/)
+  assert.doesNotMatch(reply, /Pre-1A all the way|You're at/)
+})
+
+test('training progress is left out when the page has no training card', () => {
+  const found = answerQuestion('My Tehillim Training', meir)
+  assert.equal(found.reply, 'It\'s on your page under “My Tehillim Training.”')
+  assert.equal(/\d/.test(found.reply), false)
+  const custom = {
+    ...meir,
+    ladder: null,
+    progress: {
+      ...meir.progress,
+      customLadder: { targetKapitlach: 80, finishLabel: '5th grade', finishGrade: '5', cells: {} },
+    },
+  }
+  const board = buildTraining({
+    grade: '1',
+    ladder: null,
+    months: [],
+    priorMissions: 0,
+    history: {},
+    year: Number(CAMPAIGN_YEAR),
+    quotaGrid: custom.progress.customLadder,
+    firstMonth: 'Tishrei',
+    anchorMonth: null,
+  })
+  const tally = trainingCheshbon(board)
+  const foundCustom = answerQuestion('tehillim training', custom)
+  assert.equal(
+    foundCustom.reply,
+    `It's on your page under “My Tehillim Training.” Custom ladder · finish 80 kapitlach by 5th grade. ${tally.earned} earned · ${tally.total} missions on this ladder`,
+  )
+})
+
+test('a longer question that merely mentions training keeps its own answer', () => {
+  const soldier = { ...meir, ladder: 8, gradeLabel: '8th' }
+  const shimmy = answerQuestion('Why are Rosh Hashana and Yom Kippur in my Tehillim Training?', soldier)
+  assert.equal(shimmy.reply, COUNSELOR)
+  assert.equal(shimmy.shimmy, true)
+  const why = answerQuestion('Why do I need to train?', soldier)
+  assert.equal(why.reply, 'Saying all 150 kapitlach is a lot! Your ladder starts you with a smaller amount and adds a little more each month, so you can do it.')
+  const howLong = answerQuestion('how long does training take', soldier)
+  assert.equal(howLong.reply, 'It depends on your ladder. Ladder 8 finishes your training by 8th grade.')
+  const medals = answerQuestion('my medals', soldier)
+  assert.equal(medals.reply, 'No! Your missions and medals stay. A missed month just doesn\'t get a mission.')
 })
 
 test('yes and no are not sheet answers, and his own voice is an echo', () => {

@@ -2,9 +2,11 @@
 // Placeholders in braces are filled from the signed-in soldier. shimmy:true
 // items have no final answer, so the commander does not invent one.
 
-import { GRADE_LABEL } from '../data/ladders.js'
+import { CAMPAIGN_YEAR } from '../data/demo.js'
+import { GRADE_LABEL, LADDERS } from '../data/ladders.js'
 import { openLadders } from './schoolLadders.js'
-import { quotaForSchool } from './schoolYear.js'
+import { DEFAULT_FIRST_MONTH, quotaForSchool } from './schoolYear.js'
+import { buildTraining, trainingCheshbon } from './trainingBoard.js'
 import { COUNSELOR, TOPICS } from '../data/kidQuestions.js'
 import { easiestLadder, hardestLadder, ladderMenu, stepLadder } from './general613.js'
 import { formatClassName } from './formatClassName.js'
@@ -134,6 +136,7 @@ function ladderList(ctx) {
 }
 
 function replyFor(item, vars, ctx) {
+  if (item.q === TRAINING_Q) return trainingSectionReply(ctx)
   if (item.shimmy) return COUNSELOR
   if (String(item.a).includes('{L}')) return ladderList(ctx)
   if (/^\([^)]*\)$/.test(String(item.a).trim())) return ''
@@ -144,11 +147,92 @@ function replyFor(item, vars, ctx) {
   return text
 }
 
+const TRAINING_Q = 'What is My Tehillim Training?'
+// The card's own words. The pointer is the one added sentence.
+const TRAINING_POINTER = 'It\'s on your page under “My Tehillim Training.”'
+
+let trainingAliasNorms = null
+function trainingAliases() {
+  if (trainingAliasNorms) return trainingAliasNorms
+  trainingAliasNorms = new Set()
+  for (const item of allEntries()) {
+    if (item.q !== TRAINING_Q) continue
+    for (const phrase of phrasesOf(item)) {
+      const n = norm(phrase)
+      if (n && n !== norm(TRAINING_Q)) trainingAliasNorms.add(n)
+    }
+  }
+  return trainingAliasNorms
+}
+
+// "training" is also inside longer questions. Those stay on their own answers.
+// Only the training name, and a what/the/please around it, opens this card.
+function asksMyTehillimTraining(text) {
+  const aliases = trainingAliases()
+  let t = norm(text)
+  const known = (value) => aliases.has(value) || value === norm(TRAINING_Q)
+  if (known(t)) return true
+  t = t.replace(/\s+please$/, '')
+  if (known(t)) return true
+  t = t.replace(/^(?:what is|whats)\s+/, '')
+  if (aliases.has(t)) return true
+  t = t.replace(/^the\s+/, '')
+  return aliases.has(t)
+}
+
+function trainingOnPage(ctx) {
+  if (ctx?.progress?.customLadder) return true
+  return LADDERS.includes(ctx?.ladder)
+}
+
+function trainingCardLine(ctx) {
+  const custom = ctx?.progress?.customLadder
+  if (custom) {
+    if (custom.targetKapitlach != null && custom.targetKapitlach !== '' && custom.finishLabel) {
+      return `Custom ladder · finish ${custom.targetKapitlach} kapitlach by ${custom.finishLabel}.`
+    }
+    return ''
+  }
+  if (!LADDERS.includes(ctx?.ladder)) return ''
+  return `Ladder ${ctx.ladder} · every Shabbos Mevorchim, plus Rosh Hashana and Yom Kippur, through the grade this ladder finishes.`
+}
+
+function trainingProgressLine(ctx) {
+  const progress = ctx?.progress
+  if (!trainingOnPage(ctx) || !progress) return ''
+  const year = Number(progress.year) || Number(CAMPAIGN_YEAR)
+  const board = buildTraining({
+    grade: ctx.grade ?? progress.grade,
+    ladder: ctx.ladder,
+    months: progress.months || [],
+    priorMissions: progress.priorMissions || 0,
+    history: progress.missionHistory || {},
+    year,
+    quotaGrid: progress.customLadder || null,
+    firstMonth: ctx.yearStart || progress.yearStart || DEFAULT_FIRST_MONTH,
+    anchorMonth: progress.current?.month || null,
+  })
+  const tally = trainingCheshbon(board)
+  if (tally?.earned == null || tally?.total == null) return ''
+  return `${tally.earned} earned · ${tally.total} missions on this ladder`
+}
+
+function trainingSectionReply(ctx) {
+  const parts = [TRAINING_POINTER]
+  const card = trainingCardLine(ctx)
+  const progress = trainingProgressLine(ctx)
+  if (card) parts.push(card)
+  if (progress) parts.push(progress)
+  return parts.join(' ')
+}
+
 function score(utterance, phrase) {
   const u = norm(utterance)
   const p = norm(phrase)
   if (!u || !p) return 0
   if (u === p) return 1
+  // A short training alias must not win just because a longer question contains it.
+  if (trainingAliases().has(p)) return 0
   const pt = tokens(phrase)
   const ut = tokens(utterance)
   if (!pt.length || !ut.length) return 0
@@ -165,6 +249,10 @@ function score(utterance, phrase) {
 
 export function answerQuestion(text, ctx) {
   const vars = varsFor(ctx, text)
+  if (asksMyTehillimTraining(text)) {
+    const reply = trainingSectionReply(ctx)
+    return reply ? { reply, shimmy: false } : null
+  }
   let best = null
   let bestScore = 0
   let bestLen = 0
@@ -187,6 +275,7 @@ export function answerQuestion(text, ctx) {
 export function answerSheet(ctx) {
   const vars = varsFor(ctx)
   return allEntries().map((item) => {
+    if (item.q === TRAINING_Q) return { q: item.q, a: trainingSectionReply(ctx) }
     if (item.shimmy) return { q: item.q, a: COUNSELOR }
     if (String(item.a).includes('{L}')) return { q: item.q, a: ladderList(ctx) || item.a }
     const filled = fill(item.a, vars)
