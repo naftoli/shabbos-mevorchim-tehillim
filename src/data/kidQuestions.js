@@ -678,8 +678,9 @@ export const TOPICS = [
       },
       {
         "q": "What is My Tehillim Training?",
-        "a": "It shows every mission from Pre-1A all the way to 12th grade: every Shabbos Mevorchim, plus Rosh Hashana and Yom Kippur. You're at {missionsTotal} missions.",
-        "note": "That card counts 14 a grade, 182 in all. The Medals page counts to 95.",
+        "also": "My Tehillim Training / training / my training / tehillim training",
+        "a": "It's on your page under “My Tehillim Training.” Ladder {ladder} · every Shabbos Mevorchim, plus Rosh Hashana and Yom Kippur, through the grade this ladder finishes. {trainingEarned} earned · {trainingTotal} missions on this ladder",
+        "note": "The sentences after the pointer are the My Tehillim Training card's own lines. A custom ladder uses the card's custom line instead. A line is left out when the page does not have that ladder or tally.",
         "f": [
           {
             "q": "Do my missions from last year count?",
