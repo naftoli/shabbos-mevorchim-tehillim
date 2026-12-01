@@ -349,7 +349,10 @@ function wwtcReviewStoredFlag(int $entryId, string $action, array $actor): array
             return ['ok' => false, 'status' => 409, 'error' => $plan['error']];
         }
         if (isset($tasks[WWTC_GRID_KAPITELACH])) {
-            wwtcApplyMark($MASHPIA_DB, (int) $kid['user_id'], $date, $tasks[WWTC_GRID_KAPITELACH], (int) $plan['applyKapitlach'], true);
+            // A school with its own start month earns the mission on its sheet month's quota.
+            $sheetQuota = function_exists('wwtcSoldierSheetQuota') ? wwtcSoldierSheetQuota($kid, $date) : null;
+            wwtcApplyMark($MASHPIA_DB, (int) $kid['user_id'], $date, $tasks[WWTC_GRID_KAPITELACH], (int) $plan['applyKapitlach'], true,
+                $sheetQuota !== null ? $sheetQuota['kap'] : null);
         }
         if (isset($tasks[WWTC_GRID_MINUTES])) {
             wwtcApplyMark($MASHPIA_DB, (int) $kid['user_id'], $date, $tasks[WWTC_GRID_MINUTES], (int) $plan['applyMinutes'], false);

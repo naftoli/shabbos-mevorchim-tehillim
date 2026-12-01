@@ -279,6 +279,14 @@ if ($method === 'POST' && $path === '/me/report') {
     // the config says flagged amounts count, does not write the counting mark.
     $quotaKap = isset($tasksByGrid[WWTC_GRID_KAPITELACH]) ? (int) $tasksByGrid[WWTC_GRID_KAPITELACH]['quantity'] : 0;
     $quotaMin = isset($tasksByGrid[WWTC_GRID_MINUTES]) ? (int) $tasksByGrid[WWTC_GRID_MINUTES]['quantity'] : 0;
+    // A school with its own start month prices this month on its sheet month, as
+    // the boards do; that kapitlach quota also earns the mission mark (medal).
+    $sheetQuota = function_exists('wwtcSoldierSheetQuota') ? wwtcSoldierSheetQuota($kid, (int) $date) : null;
+    if ($sheetQuota !== null) {
+        $quotaKap = $sheetQuota['kap'];
+        $quotaMin = $sheetQuota['min'];
+    }
+    $missionQuota = $sheetQuota !== null ? $sheetQuota['kap'] : null;
     if (function_exists('wwtcReportQuotaFromEngine')) {
         $priced = wwtcReportQuotaFromEngine(
             $quotaKap,
@@ -352,7 +360,7 @@ if ($method === 'POST' && $path === '/me/report') {
             ], $kidActor);
             if ($plan['writeMark']) {
                 if (isset($tasksByGrid[WWTC_GRID_KAPITELACH])) {
-                    wwtcApplyMark($MASHPIA_DB, $userId, $date, $tasksByGrid[WWTC_GRID_KAPITELACH], $plan['kapitlach'], true);
+                    wwtcApplyMark($MASHPIA_DB, $userId, $date, $tasksByGrid[WWTC_GRID_KAPITELACH], $plan['kapitlach'], true, $missionQuota);
                 }
                 if (isset($tasksByGrid[WWTC_GRID_MINUTES])) {
                     wwtcApplyMark($MASHPIA_DB, $userId, $date, $tasksByGrid[WWTC_GRID_MINUTES], $plan['minutes'], false);
@@ -361,7 +369,7 @@ if ($method === 'POST' && $path === '/me/report') {
         } else {
             wwtcSupersedeOpenFlag($MASHPIA_DB, $userId, (int) $date, $kidActor);
             if ($hasKap && isset($tasksByGrid[WWTC_GRID_KAPITELACH])) {
-                wwtcApplyMark($MASHPIA_DB, $userId, $date, $tasksByGrid[WWTC_GRID_KAPITELACH], $kapitlach, true);
+                wwtcApplyMark($MASHPIA_DB, $userId, $date, $tasksByGrid[WWTC_GRID_KAPITELACH], $kapitlach, true, $missionQuota);
             }
             if ($hasMin && isset($tasksByGrid[WWTC_GRID_MINUTES])) {
                 wwtcApplyMark($MASHPIA_DB, $userId, $date, $tasksByGrid[WWTC_GRID_MINUTES], $minutes, false);

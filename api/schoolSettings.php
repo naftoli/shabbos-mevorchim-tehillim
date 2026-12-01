@@ -325,6 +325,89 @@ function wwtcSchoolSheetQuantities(int $schoolId, int $date, int $year, string $
 }
 
 /**
+ * One soldier's kapitlach/minutes quota on reporting date $date priced on their
+ * school's sheet month, or null when the school starts in Tishrei, the month maps
+ * to itself, or the sheet month has no mission for them. Same rule as
+ * wwtcSchoolSheetQuantities (sheet month's task quantity, ladder as of the
+ * reporting Shabbos) and the Mashpia side's TehillimSchoolYear::sheetQuota().
+ * Used where a single soldier is priced: the self-report quota and the mission
+ * mark (medal) threshold.
+ *
+ * @return array{kap:int,min:int}|null
+ */
+function wwtcSoldierSheetQuota(array $kid, int $date): ?array
+{
+    global $MASHPIA_DB;
+    $schoolId = (int) ($kid['school_id'] ?? 0);
+    $userId = (int) ($kid['user_id'] ?? 0);
+    if ($schoolId <= 0 || $userId <= 0 || $date <= 0 || !isset($MASHPIA_DB) || !$MASHPIA_DB instanceof PDO) {
+        return null;
+    }
+    $first = wwtcSchoolFirstMonth($schoolId);
+    if (wwtcIsDefaultSchoolYear($first) || !function_exists('wwtcMonthNameForJd')) {
+        return null;
+    }
+    $year = 0;
+    $month = '';
+    $base = function_exists('wwtcYear') ? wwtcYear() : 0;
+    foreach ([$base, $base + 1, $base - 1] as $y) {
+        if ($y > 0 && ($m = wwtcMonthNameForJd($date, $y)) !== '') {
+            $year = $y;
+            $month = $m;
+            break;
+        }
+    }
+    if ($month === '') {
+        return null;
+    }
+    $sheet = wwtcQuotaSheetMonth($month, $first);
+    if ($sheet === wwtcPlainMonthName($month)) {
+        return null;
+    }
+    $jd = wwtcCampaignJd($year, $sheet);
+    if ($jd <= 0) {
+        $jd = wwtcCampaignJd($year - 1, $sheet);
+    }
+    if ($jd <= 0 || !function_exists('wwtcTrackAsOf')) {
+        return null;
+    }
+    $track = wwtcTrackAsOf($userId, $date, (int) ($kid['track_id'] ?? 0));
+    try {
+        $stmt = $MASHPIA_DB->prepare(
+            'SELECT dt.grid_id, MAX(dt.quantity) qty
+               FROM date_tasks dt
+               JOIN date_tasks_missions m USING (date_tasks_mission_id)
+              WHERE m.subject_id = ' . (int) WWTC_SUBJECT_ID . '
+                AND m.start_date = :d AND m.end_date = :d
+                AND m.school_type_id = :st AND m.lang_id = :lang AND m.level = :lvl
+                AND m.track_id = :track
+                AND dt.grid_id IN (' . (int) WWTC_GRID_KAPITELACH . ', ' . (int) WWTC_GRID_MINUTES . ')
+              GROUP BY dt.grid_id'
+        );
+        $stmt->execute([
+            ':d' => $jd, ':st' => (int) ($kid['school_type_id'] ?? 0), ':lang' => (int) ($kid['lang_id'] ?? 0),
+            ':lvl' => (int) ($kid['level'] ?? 0), ':track' => $track,
+        ]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Throwable $e) {
+        error_log('WWTC soldier sheet quota failed: ' . $e->getMessage());
+        return null;
+    }
+    if (!$rows) {
+        return null;
+    }
+    $out = ['kap' => 0, 'min' => 0];
+    foreach ($rows as $row) {
+        if ((int) $row['grid_id'] === (int) WWTC_GRID_KAPITELACH) {
+            $out['kap'] = (int) $row['qty'];
+        } elseif ((int) $row['grid_id'] === (int) WWTC_GRID_MINUTES) {
+            $out['min'] = (int) $row['qty'];
+        }
+    }
+    return $out;
+}
+
+/**
  * Replace a rotated school's class and soldier quotas with the sheet-month
  * cells. Soldiers with a base-commander override are left for that overlay.
  * Perfect Platoon then copies the same sheet quota onto the soldier rows.

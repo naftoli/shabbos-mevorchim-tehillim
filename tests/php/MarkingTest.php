@@ -166,5 +166,19 @@ wwtcApplyMark($db, 777, $DATE, $MIN, 90, false);
 check('minutes: delete-by-grid then one insert', ran($db, 'DELETE dtm FROM date_tasks_marks') && countRan($db, 'INSERT INTO date_tasks_marks') === 1);
 check('minutes: still never writes a mission mark', !ran($db, 'date_tasks_mission_marks'));
 
+// 10) A school with its own start month: the sheet month's quota decides the mission
+//     mark, not the calendar task's quantity — both ways.
+$db = new FakePDO();
+$db->mission = ['date_tasks_mission_id' => 5, 'mission_name' => 'Tehillim', 'quantity' => 40];
+$db->missionMarkExists = false;
+wwtcApplyMark($db, 777, $DATE, $KAP, 30, true, 30);
+check('school year: reaching the sheet quota (below the task quantity) earns the mission mark', ran($db, 'INSERT IGNORE INTO date_tasks_mission_marks'));
+
+$db = new FakePDO();
+$db->mission = ['date_tasks_mission_id' => 5, 'mission_name' => 'Tehillim', 'quantity' => 10];
+$db->missionMarkExists = true;
+wwtcApplyMark($db, 777, $DATE, $KAP, 20, true, 25);
+check('school year: below the sheet quota (above the task quantity) drops the mission mark', ran($db, 'DELETE FROM date_tasks_mission_marks'));
+
 echo "\n$tests checks, $failures failing\n";
 exit($failures === 0 ? 0 : 1);
