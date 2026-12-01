@@ -1155,7 +1155,7 @@ function wwtcHolidayBoard(array $doneJds, int $quotaJd, ?int $year = null, ?stri
     if ($monthName !== null && $monthName !== '') {
         // Custom ladder first, then the one-month override (the override wins).
         if (function_exists('wwtcApplyCustomLaddersToBoard')) {
-            $board = wwtcApplyCustomLaddersToBoard($board, (string) $monthName);
+            $board = wwtcApplyCustomLaddersToBoard($board, (string) $monthName, $quotaJd);
         }
         return wwtcOverlayHolidayBoard($board, $year, (string) $monthName);
     }

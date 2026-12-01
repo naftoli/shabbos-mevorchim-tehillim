@@ -193,5 +193,22 @@ check('a half-kapitel custom cell rounds the report quota', $half['kapitlach'] =
 $empty = wwtcReportQuotaFromEngine(40, 80, []);
 check('an empty custom cell is ignored', $empty['customLadder'] === false && $empty['kapitlach'] === 40);
 
+// Forward-only: a ladder prices a month only when it was in effect at that month's
+// Shabbos Mevorchim (created before that day, not removed before it).
+$kislevSm = '2026-11-07 00:00:00';
+$tevesSm = '2026-12-05 00:00:00';
+$first = ['id' => 1, 'created_at' => '2026-10-01 09:00:00', 'removed_at' => '2026-11-20 12:00:00'];
+$second = ['id' => 2, 'created_at' => '2026-11-20 12:00:00', 'removed_at' => null];
+$history = [$first, $second];
+check('a ladder set after a month started does not price that month', (wwtcCustomLadderInEffect([$second], $kislevSm)) === null);
+check('it prices the next month on', (wwtcCustomLadderInEffect([$second], $tevesSm)['id'] ?? 0) === 2);
+check('the replaced ladder still prices the month it covered', (wwtcCustomLadderInEffect($history, $kislevSm)['id'] ?? 0) === 1);
+check('the replacement prices the months after', (wwtcCustomLadderInEffect($history, $tevesSm)['id'] ?? 0) === 2);
+check('a ladder set on the Shabbos Mevorchim day itself waits for the next month',
+    wwtcCustomLadderInEffect([['id' => 3, 'created_at' => '2026-11-07 10:00:00', 'removed_at' => null]], $kislevSm) === null);
+check('a removed ladder still prices a month before its removal, not after',
+    (wwtcCustomLadderInEffect([$first], $kislevSm)['id'] ?? 0) === 1 && wwtcCustomLadderInEffect([$first], $tevesSm) === null);
+check('the boundary is that SM day at midnight', wwtcCustomLadderBoundary(2461380) === $tevesSm);
+
 echo "\n$tests checks, $failures failing\n";
 exit($failures === 0 ? 0 : 1);

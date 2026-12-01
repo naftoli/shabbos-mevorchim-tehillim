@@ -293,7 +293,7 @@ if ($method === 'POST' && $path === '/me/report') {
             $quotaMin,
             function_exists('wwtcCustomLadderCell')
                 ? wwtcCustomLadderCell(
-                    wwtcActiveCustomLadderForUser($userId),
+                    wwtcCustomLadderForUserOn($userId, (int) $date), // in effect at this SM
                     (string) ($kid['class_grade'] ?? ''),
                     wwtcMonthForDate((int) $date)
                 )
