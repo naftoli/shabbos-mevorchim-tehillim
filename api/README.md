@@ -148,6 +148,11 @@ Writes — admin (bearer from `POST /admin/login`):
   school scope needs HQ or that school's admin. The army dedication shows on the
   home page; the school dedication shows on that school's campaign page
   (`GET /schools/:id` returns it for the current month).
+  `text` is the English line. `texts` is `{ en, he, ru, it, fr, … }` — one
+  string per site language. A blank language falls back to English. Other
+  languages are stored in `bodies` (run `api/sql/wwtc_dedication_langs.sql`
+  once on a database that already has the table). Until that column exists,
+  only English is saved.
 
 - `POST /admin/quota-override` — `{ kidId, year, month, reason? }` and
   `POST /admin/quota-override/undo` — `{ kidId, year, month }`. A base

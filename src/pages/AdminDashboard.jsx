@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { TARGET_LANGS } from '@/lib/pageTranslate.js'
+import { savedDedicationTexts } from '@/lib/armyDedication.js'
 import { Navigate, Link } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext.jsx'
 import { useLiveData } from '@/lib/useLiveData.js'
@@ -38,15 +40,16 @@ import { formatClassName } from '@/lib/formatClassName.js'
 const ROW_STRIPE = 'odd:bg-white even:bg-gray-100'
 import CustomLadderTool from '@/components/CustomLadderTool.jsx'
 
+const DEDICATION_LANGS = [{ code: 'en', label: 'English' }, ...TARGET_LANGS]
+
 function HqTools() {
   const { data, error, reload } = useLiveData(() => getHqVerify(), [])
   const { data: dedication, reload: reloadDedication } = useLiveData(() => getArmyDedication(), [])
   // getArmyDedication is async, so `dedication` is null on the first render and
-  // arrives a moment later. `draft` is null until the admin actually types;
-  // until then the textarea shows whatever is already saved (`dedication.text`),
-  // so returning to the page always shows the existing dedication.
-  const [draft, setDraft] = useState(null)
-  const text = draft ?? (dedication?.text || '')
+  // arrives a moment later. `drafts` is null until HQ actually types; until then
+  // each box shows the text already saved for that language.
+  const [drafts, setDrafts] = useState(null)
+  const texts = drafts ?? savedDedicationTexts(dedication, DEDICATION_LANGS.map((item) => item.code))
   const [savedNote, setSavedNote] = useState('')
   return (
     <Card className="p-5 sm:p-6">
@@ -66,8 +69,20 @@ function HqTools() {
       ) : null}
       <div className="mt-5">
         <p className="sh">Army dedication</p>
-        <textarea value={text} onChange={(e) => setDraft(e.target.value)} rows={3} placeholder="This month’s Tehillim is dedicated…" className="mt-2 w-full rounded-xl border border-line bg-[#eef4ff] px-3 py-2 text-navy" />
-        <Button variant="navy" className="mt-2" onClick={async () => { await setArmyDedication(text); setSavedNote('Saved for this month.'); reloadDedication() }}>Save dedication</Button>
+        {DEDICATION_LANGS.map((item) => (
+          <label key={item.code} className="mt-3 block text-sm text-navy">
+            {item.label}
+            <textarea
+              value={texts[item.code] || ''}
+              onChange={(e) => setDrafts({ ...texts, [item.code]: e.target.value })}
+              rows={3}
+              dir={item.code === 'he' ? 'rtl' : 'ltr'}
+              placeholder={item.code === 'en' ? 'This month’s Tehillim is dedicated…' : 'Falls back to English'}
+              className="mt-1 w-full rounded-xl border border-line bg-[#eef4ff] px-3 py-2 text-navy"
+            />
+          </label>
+        ))}
+        <Button variant="navy" className="mt-2" onClick={async () => { await setArmyDedication(texts); setSavedNote('Saved for this month.'); reloadDedication() }}>Save dedication</Button>
         {savedNote ? <p className="mt-2 text-sm text-green">{savedNote}</p> : null}
       </div>
     </Card>

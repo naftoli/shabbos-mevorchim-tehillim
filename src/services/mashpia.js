@@ -232,8 +232,8 @@ export const recordMonth = (kapitlach, minutes, extra = {}) =>
 export const getFlagQueue = () => req('/admin/flags', { as: 'admin' })
 export const reviewFlag = (id, action) =>
   write(`/admin/flags/${id}/${action}`, { method: 'POST', as: 'admin' })
-export const setDedication = async ({ scope, schoolId, text, year, month }) => {
-  const data = await write('/dedication', { method: 'PUT', body: { scope, schoolId, text, year, month }, as: 'admin' })
+export const setDedication = async ({ scope, schoolId, text, texts, year, month }) => {
+  const data = await write('/dedication', { method: 'PUT', body: { scope, schoolId, text, texts, year, month }, as: 'admin' })
   return data?.dedication ?? null
 }
 export const setKidLadder = (ladder) =>

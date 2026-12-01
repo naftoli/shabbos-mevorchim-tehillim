@@ -20,6 +20,8 @@ import QuotaBars from '@/components/QuotaBars.jsx'
 import { IconImg, QuotaReached, RaceToggle, StarMark, Pending } from '@/components/campaignBits.jsx'
 import { PerfectPlatoonLogo, TopBaseBadge } from '@/components/brandMarks.jsx'
 import { MONTH_HEB } from '@/data/ladders.js'
+import { useLanguage } from '@/context/LanguageContext.jsx'
+import { textForLanguage } from '@/lib/armyDedication.js'
 import { schoolCampaignPath } from '@/lib/useCampaignClock.js'
 import { CAMPAIGN_MARK, MONTH_CHOOSER } from '@/lib/decisions.js'
 import { baseRanks, compareBasesInAction } from '@/lib/baseRank.js'
@@ -214,6 +216,8 @@ export default function Home() {
   const { data: schoolsData, loading: schoolsLoading } = useLiveData(() => getSchools(period), [period?.year, period?.month])
   const { data: platoonsData, loading: platoonsLoading } = useLiveData(() => getPerfectPlatoons(period), [period?.year, period?.month, monthLabel])
   const { data: dedication } = useLiveData(() => getArmyDedication(period), [period?.year, period?.month])
+  const { lang } = useLanguage()
+  const dedicationLine = textForLanguage(dedication, lang)
   const [query, setQuery] = useState('')
 
   const schools = schoolsData ?? []
@@ -440,11 +444,11 @@ export default function Home() {
         </section>
       ) : null}
 
-      {dedication?.text ? (
+      {dedicationLine ? (
         <section className="mx-auto max-w-[1400px] px-4 pt-8 sm:px-6 lg:px-10">
           <Card className="border-l-4 border-gold p-5 sm:p-6">
             <p className="sh">Dedication · <span className="font-heb">{MONTH_HEB[dedication.month] || MONTH_HEB[monthLabel]}</span> this year</p>
-            <p className="mt-1 font-display text-lg italic text-navy">{dedication.text}</p>
+            <p className="mt-1 font-display text-lg italic text-navy" data-no-translate>{dedicationLine}</p>
           </Card>
         </section>
       ) : null}
