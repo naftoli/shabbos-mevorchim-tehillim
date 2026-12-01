@@ -3,15 +3,16 @@
 // tokens over the existing Mashpia roster, served from /shabbos-mevorchim-
 // tehillim/api (see api/README.md).
 
+import { TOKEN_KEYS, loadBearer, saveBearer, clearRoleStorage } from '@/lib/authSession.js'
+
 // import.meta.env is injected by Vite in the app; guard it so the module also
 // loads under plain Node (the test harness), where it is undefined.
 const BASE_URL = (import.meta.env && import.meta.env.BASE_URL) || '/shabbos-mevorchim-tehillim/'
 const BASE = `${BASE_URL}api`.replace(/\/$/, '')
 
-// One token slot per role: a soldier and an admin can be signed in at once on a
-// shared classroom computer, and the API types every token, so a single slot
-// would let the second login break the first role's screens with 403s.
-const TOKEN_KEYS = { kid: 'wwtc_token_kid', admin: 'wwtc_token_admin' }
+// The API types every token, so each role has its own slot. A sign-in keeps
+// only one of them: soldier, staff, and a parent handoff (also a soldier)
+// clear the other slot on success.
 const memoryTokens = { kid: null, admin: null }
 const listeners = new Set()
 let timer = null
@@ -22,33 +23,34 @@ export function getKidToken() {
 
 function readToken(role) {
   try {
-    const saved = JSON.parse(localStorage.getItem(TOKEN_KEYS[role]) || 'null')
-    if (saved?.token && saved.expiresAt > Date.now()) return saved.token
-    localStorage.removeItem(TOKEN_KEYS[role])
+    const token = loadBearer(TOKEN_KEYS[role])
+    if (token) {
+      memoryTokens[role] = token
+      return token
+    }
   } catch { /* blocked storage */ }
   return memoryTokens[role]
 }
 
 export function saveToken(role, token, expiresIn) {
   memoryTokens[role] = token
-  try {
-    localStorage.setItem(TOKEN_KEYS[role], JSON.stringify({
-      token,
-      expiresAt: Date.now() + Number(expiresIn || 0) * 1000,
-    }))
-  } catch { /* in-memory requests still work until reload */ }
+  try { saveBearer(TOKEN_KEYS[role], token, expiresIn) } catch { /* in-memory requests still work until reload */ }
 }
 
 function clearToken(role) {
   memoryTokens[role] = null
-  try { localStorage.removeItem(TOKEN_KEYS[role]) } catch { /* noop */ }
+  try { clearRoleStorage(role) } catch { /* noop */ }
 }
 
-// Called when a token expires under us, and by the facade on logout. The event
-// names the role so the other one's session survives.
+// Logout, a 401, or the other role signing in. The event names the role so
+// the page can drop that session. Signing in clears the opposite role on purpose.
 export function endSession(role) {
   clearToken(role)
   window.dispatchEvent(new CustomEvent('wwtc-auth-expired', { detail: { role } }))
+}
+
+function releaseOtherRole(role) {
+  endSession(role === 'kid' ? 'admin' : 'kid')
 }
 
 function emit() {
@@ -84,11 +86,10 @@ async function req(path, { method = 'GET', body, as = null } = {}) {
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   // Any 401 on a request that was meant to be authenticated (`as` is set) ends
-  // the session, even when no token went out: the 30-day session record outlives
-  // the 12-hour bearer token, so after a token expires readToken() returns null
-  // and we'd send a tokenless request. Without this, that 401 left the soldier
-  // stranded on "Couldn't load your Tehillim" — session still live, so no bounce
-  // to login, and Try again just 401s again. Clearing here redirects to /login.
+  // the session, even when no token went out. The page session can outlive a
+  // bearer (clock skew, or the token was already dropped), and a tokenless 401
+  // used to leave the soldier on "Couldn't load your Tehillim" — session still
+  // live, so no bounce to login, and Try again just 401s again.
   if (response.status === 401 && as) endSession(as)
   const payload = await response.json().catch(() => undefined)
   if (!response.ok) {
@@ -123,6 +124,7 @@ export async function verifyKid(serial, dob) {
       body: { serial, dob },
     })
     saveToken('kid', token, expiresIn)
+    releaseOtherRole('kid')
     return soldier
   } catch (error) {
     // A bad serial/dob is a "no match", not an error to surface.
@@ -141,6 +143,7 @@ export async function verifyKidHandoff(code) {
     body: { code },
   })
   saveToken('kid', token, expiresIn)
+  releaseOtherRole('kid')
   return soldier
 }
 
@@ -151,6 +154,7 @@ export async function verifyAdmin(username, password) {
       body: { username, password },
     })
     saveToken('admin', token, expiresIn)
+    releaseOtherRole('admin')
     return admin
   } catch (error) {
     if (/username or password/i.test(error.message)) return null

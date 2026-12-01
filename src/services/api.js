@@ -20,6 +20,7 @@ import { placeAmong } from '@/lib/placeRank.js'
 import { compareSoldiers } from '@/lib/soldierBoard.js'
 import { medalState } from '@/lib/medals.js'
 import { IS_DEMO } from '@/lib/liveMode.js'
+import { loadProfile } from '@/lib/authSession.js'
 import { splitIncompleteNames } from '@/lib/notCompleted.js'
 import { sortClasses, sortPlatoons } from '@/lib/classOrder.js'
 import { formatClassName } from '@/lib/formatClassName.js'
@@ -1000,16 +1001,7 @@ export async function getBaseReport(schoolId, monthIdx = CURRENT_MONTH_INDEX, pe
 // roll gate reads this record the way the live API reads the admin bearer.
 const DEMO_ADMIN_KEY = 'wwtc_session_admin'
 function readDemoStaff() {
-  try {
-    if (typeof localStorage === 'undefined') return null
-    const raw = localStorage.getItem(DEMO_ADMIN_KEY)
-    if (!raw) return null
-    const { exp, data } = JSON.parse(raw)
-    if (!exp || exp < Date.now() || !data || typeof data !== 'object') return null
-    return data
-  } catch {
-    return null
-  }
+  return loadProfile(DEMO_ADMIN_KEY)
 }
 
 // Platoon report. Public callers get the class summary only. The student roll
@@ -1111,14 +1103,7 @@ export async function setSchoolDedication(schoolId, text) {
   return schoolDedication(schoolId)
 }
 function demoSignedInAdmin() {
-  try {
-    if (typeof localStorage === 'undefined') return null
-    const parsed = JSON.parse(localStorage.getItem('wwtc_session_admin') || 'null')
-    if (!parsed || !parsed.exp || parsed.exp < Date.now()) return null
-    return parsed.data || null
-  } catch {
-    return null
-  }
+  return readDemoStaff()
 }
 
 function assertDemoMaySetStartMonth(schoolId) {

@@ -855,7 +855,7 @@ export const TOPICS = [
         "f": [
           {
             "q": "Why am I still logged in?",
-            "a": "This browser keeps you signed in for 30 days, until you tap Sign out."
+            "a": "You stay signed in while this page is open. Closing the page signs you out. You can also tap Sign out."
           },
           {
             "q": "My brother wants to use it",

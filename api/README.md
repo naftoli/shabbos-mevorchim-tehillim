@@ -332,7 +332,7 @@ graphics still run.
    `dev:api` router supplies a development-only fallback.
 2. **Origins.** Same-origin requests work unconfigured. For another origin, set
    `WWTC_ALLOWED_ORIGINS` to a comma-separated allowlist.
-3. **Token TTL.** Optional `WWTC_TOKEN_TTL` in seconds (default 43,200 = 12h).
+3. **Token TTL.** Optional `WWTC_TOKEN_TTL` in seconds (default 28,800 = 8h, one school day). Closing the tab ends the browser session sooner.
 
 ## Local testing
 

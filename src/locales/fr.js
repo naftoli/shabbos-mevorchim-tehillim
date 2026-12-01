@@ -494,7 +494,7 @@ export const FR_ENTRIES = [
   ["Check your serial number and date of birth again. Still stuck? Ask your teacher or parent. They can get your serial for you.", "Vérifiez à nouveau votre numéro de série et votre date de naissance. Toujours bloqué ? Demandez à votre enseignant ou à un parent. Ils peuvent obtenir votre numéro pour vous."],
   ["Ask your teacher or parent. They can get your serial for you.", "Demandez à votre enseignant ou à un parent. Ils peuvent obtenir votre numéro pour vous."],
   ["Tap Sign out at the top of your page. I'll be here again next time you log in!", "Touchez Déconnexion en haut de votre page. Je serai de nouveau là la prochaine fois que vous vous connecterez !"],
-  ["This browser keeps you signed in for 30 days, until you tap Sign out.", "Ce navigateur vous garde connecté pendant 30 jours, jusqu'à ce que vous touchiez Déconnexion."],
+  ["You stay signed in while this page is open. Closing the page signs you out. You can also tap Sign out.", "Vous restez connecté tant que cette page est ouverte. Fermer la page vous déconnecte. Vous pouvez aussi toucher Déconnexion."],
   ["Tap Sign out first, then he can sign in with his own serial number.", "Touchez d'abord Déconnexion, puis il pourra se connecter avec son propre numéro de série."],
   ["Yes! Your parents can help you pick a ladder and put in your Tehillim each month.", "Oui ! Vos parents peuvent vous aider à choisir une échelle et à inscrire votre Tehillim chaque mois."],
   ["Yes! The Resources page has Quota Cards that show what to say each month.", "Oui ! La page Ressources a des Cartes de quota qui montrent quoi lire chaque mois."],
