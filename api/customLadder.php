@@ -532,7 +532,7 @@ function wwtcLadderProblems(array $grid): array
 
 function &wwtcCustomLadderCacheBag(): array
 {
-    static $bag = ['all' => null];
+    static $bag = ['all' => null, 'history' => null, 'on' => []];
     return $bag;
 }
 
@@ -540,6 +540,8 @@ function wwtcForgetCustomLadderCache(): void
 {
     $bag = &wwtcCustomLadderCacheBag();
     $bag['all'] = null;
+    $bag['history'] = null;
+    $bag['on'] = [];
 }
 
 function wwtcCustomLaddersReady(): bool
@@ -607,6 +609,123 @@ function wwtcActiveCustomLadderForUser(int $userId): ?array
     return $map[$userId] ?? null;
 }
 
+/*
+ * FORWARD-ONLY. A custom ladder prices a month only when it was in effect at that
+ * month's Shabbos Mevorchim: created before that SM day, and not removed before
+ * it — the same rule as an ordinary ladder change (user_track_history). So a
+ * ladder never reprices a month whose Shabbos Mevorchim had already passed when
+ * it was set, and removing or replacing it never reprices the months it already
+ * covered. wwtcActiveCustomLadderMap / ForUser stay "the ladder as it is now"
+ * (the chart shown and edited); everything that PRICES a month uses the
+ * *On($jd) lookups below. Mashpia's user_track::tehillimEffectiveQuota applies
+ * the same rule.
+ */
+
+/** 'Y-m-d 00:00:00' of an SM jd — wwtcAsOfBoundary, standalone for tests. */
+function wwtcCustomLadderBoundary(int $jd): string
+{
+    if (function_exists('wwtcAsOfBoundary')) {
+        return wwtcAsOfBoundary($jd);
+    }
+    [$mo, $day, $yr] = array_map('intval', explode('/', jdtogregorian($jd)));
+    return sprintf('%04d-%02d-%02d 00:00:00', $yr, $mo, $day);
+}
+
+/**
+ * The row in effect at $boundary among one soldier's ladders (oldest first): the
+ * latest created before it that was not removed before it.
+ *
+ * @param list<array> $rows
+ */
+function wwtcCustomLadderInEffect(array $rows, string $boundary): ?array
+{
+    $found = null;
+    foreach ($rows as $row) {
+        $created = (string) ($row['created_at'] ?? '');
+        $removed = $row['removed_at'] ?? null;
+        if ($created === '' || $created >= $boundary) {
+            continue;
+        }
+        if ($removed !== null && $removed !== '' && (string) $removed < $boundary) {
+            continue;
+        }
+        $found = $row;
+    }
+    return $found;
+}
+
+/**
+ * Every custom ladder, removed ones included, per user_id, oldest first.
+ *
+ * @return array<int,list<array>>
+ */
+function wwtcCustomLadderHistoryMap(): array
+{
+    $bag = &wwtcCustomLadderCacheBag();
+    if ($bag['history'] !== null) {
+        return $bag['history'];
+    }
+    if (!wwtcCustomLaddersReady() || !isset($GLOBALS['MASHPIA_DB'])) {
+        return $bag['history'] = [];
+    }
+    global $MASHPIA_DB;
+    try {
+        $rows = $MASHPIA_DB->query(
+            'SELECT o.id, o.user_id, o.target_kapitlach, o.finish_grade, o.based_on_ladder, o.ladder_json,
+                    o.anchor_grade, o.anchor_month, o.anchor_kapitlach, o.anchor_minutes,
+                    o.reason, o.created_by, o.created_at, o.removed_at,
+                    u.school_id, u.class_id, c.class_grade
+               FROM wwtc_custom_ladders o
+               JOIN users u ON u.user_id = o.user_id
+               LEFT JOIN classes c ON c.class_id = u.class_id
+              ORDER BY o.created_at, o.id'
+        )->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Exception $e) {
+        error_log('WWTC custom ladder history read failed: ' . $e->getMessage());
+        return $bag['history'] = [];
+    }
+    $byUser = [];
+    foreach ($rows as $row) {
+        $decoded = wwtcDecodeCustomLadderRow($row);
+        if ($decoded) {
+            $byUser[(int) $decoded['user_id']][] = $decoded;
+        }
+    }
+    return $bag['history'] = $byUser;
+}
+
+/**
+ * Custom ladders in effect for the Shabbos Mevorchim $jd, keyed by user_id.
+ *
+ * @return array<int,array>
+ */
+function wwtcCustomLadderMapOn(int $jd): array
+{
+    $bag = &wwtcCustomLadderCacheBag();
+    if (isset($bag['on'][$jd])) {
+        return $bag['on'][$jd];
+    }
+    $boundary = wwtcCustomLadderBoundary($jd);
+    $out = [];
+    foreach (wwtcCustomLadderHistoryMap() as $userId => $rows) {
+        $row = wwtcCustomLadderInEffect($rows, $boundary);
+        if ($row) {
+            $out[(int) $userId] = $row;
+        }
+    }
+    return $bag['on'][$jd] = $out;
+}
+
+/** One soldier's custom ladder in effect for the Shabbos Mevorchim $jd. */
+function wwtcCustomLadderForUserOn(int $userId, int $jd): ?array
+{
+    if ($userId <= 0 || $jd <= 0) {
+        return null;
+    }
+    $rows = wwtcCustomLadderHistoryMap()[$userId] ?? [];
+    return $rows ? wwtcCustomLadderInEffect($rows, wwtcCustomLadderBoundary($jd)) : null;
+}
+
 /** @return array{v:float,m:int}|null */
 function wwtcCustomLadderCell(?array $row, string $grade, string $month): ?array
 {
@@ -667,7 +786,7 @@ function wwtcOverlayCustomLaddersOnSchool(array $data, int $date, int $year): ar
     if ($month === '') {
         return $data;
     }
-    $ladders = wwtcActiveCustomLadderMap();
+    $ladders = wwtcCustomLadderMapOn($date); // in effect at this SM (forward-only)
     if (!$ladders) {
         return $data;
     }
@@ -751,7 +870,7 @@ function wwtcApplyCustomLaddersToPlatoonSoldiers(array $soldiers, int $date, int
     if ($month === '') {
         return $soldiers;
     }
-    $ladders = wwtcActiveCustomLadderMap();
+    $ladders = wwtcCustomLadderMapOn($date); // in effect at this SM (forward-only)
     if (!$ladders) {
         return $soldiers;
     }
@@ -770,17 +889,25 @@ function wwtcApplyCustomLaddersToPlatoonSoldiers(array $soldiers, int $date, int
     return $soldiers;
 }
 
-/** Kid month list: custom ladder, then the caller applies the one-month override. */
+/**
+ * Kid month list: custom ladder, then the caller applies the one-month override.
+ * Each month uses the ladder in effect at its own Shabbos Mevorchim (asOfJd),
+ * so a ladder never reprices a month that had already started when it was set.
+ * A month row without asOfJd falls back to the current ladder.
+ */
 function wwtcApplyCustomLadderToKidMonths(array $kid, array $months): array
 {
-    $row = wwtcActiveCustomLadderForUser((int) ($kid['user_id'] ?? 0));
-    if (!$row) {
+    $userId = (int) ($kid['user_id'] ?? 0);
+    $current = wwtcActiveCustomLadderForUser($userId);
+    if (!$current && !(wwtcCustomLadderHistoryMap()[$userId] ?? [])) {
         return $months;
     }
     $grade = wwtcGradeKeyFrom((string) ($kid['class_grade'] ?? ''));
     foreach ($months as $i => $month) {
         $name = (string) ($month['month'] ?? '');
-        $cell = wwtcCustomLadderCell($row, $grade, $name);
+        $asOf = (int) ($month['asOfJd'] ?? 0);
+        $row = $asOf > 0 ? wwtcCustomLadderForUserOn($userId, $asOf) : $current;
+        $cell = $row ? wwtcCustomLadderCell($row, $grade, $name) : null;
         if (!$cell) {
             continue;
         }
@@ -849,9 +976,9 @@ function wwtcPublicCustomLadder(?array $row): ?array
  * Holiday board quotas are the Tishrei quota. Apply the custom ladder for
  * Tishrei, then the caller runs the one-month override on top.
  */
-function wwtcApplyCustomLaddersToBoard(array $board, string $monthName): array
+function wwtcApplyCustomLaddersToBoard(array $board, string $monthName, int $jd = 0): array
 {
-    $ladders = wwtcActiveCustomLadderMap();
+    $ladders = $jd > 0 ? wwtcCustomLadderMapOn($jd) : wwtcActiveCustomLadderMap();
     if (!$ladders) {
         return $board;
     }
@@ -943,7 +1070,7 @@ function wwtcApplyCustomLaddersToBoard(array $board, string $monthName): array
  */
 function wwtcCustomLadderArmyDeltas(int $date, int $year, array $overrideByUser): array
 {
-    $ladders = wwtcActiveCustomLadderMap();
+    $ladders = wwtcCustomLadderMapOn($date); // in effect at this SM (forward-only)
     if (!$ladders || !function_exists('wwtcMonthNameForJd') || !function_exists('wwtcSchoolDataRaw')) {
         return [[], []];
     }

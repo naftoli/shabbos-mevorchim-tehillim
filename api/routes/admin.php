@@ -449,7 +449,7 @@ function wwtcOverrideEngineFigures(array $kid, int $year, string $month): ?array
         $engine = (int) $student['quota'];
         if (function_exists('wwtcActiveCustomLadderForUser')) {
             $cell = wwtcCustomLadderCell(
-                wwtcActiveCustomLadderForUser((int) $kid['user_id']),
+                wwtcCustomLadderForUserOn((int) $kid['user_id'], $jd), // in effect at that SM
                 (string) ($kid['class_grade'] ?? ''),
                 $month
             );
@@ -546,12 +546,11 @@ if ($method === 'GET' && $path === '/admin/custom-ladders') {
     }
     $soldiers = wwtcCustomLadderRoster($schoolId);
     foreach ($soldiers as $i => $soldier) {
-        if (!empty($soldier['customLadder'])) {
-            $cell = wwtcCustomLadderCell(
-                ['grid' => $soldier['customLadder']],
-                (string) $soldier['grade'],
-                $month
-            );
+        // This month's quota comes from the ladder in effect at this month's
+        // Shabbos Mevorchim; one set after it starts with the next month.
+        $inEffect = wwtcCustomLadderForUserOn((int) $soldier['id'], (int) $date);
+        if ($inEffect) {
+            $cell = wwtcCustomLadderCell($inEffect, (string) $soldier['grade'], $month);
             $kap = $cell ? $cell['v'] : 0;
             $min = $cell ? (int) $cell['m'] : 0;
         } else {

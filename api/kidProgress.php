@@ -95,6 +95,7 @@ function wwtcKidMonths(array $kid): array
             'reported' => $reported,
             'isCurrent' => $d === $current,
             'reportOpen' => $d === $current ? $reportOpen : false,
+            'asOfJd' => $d, // custom ladder in effect at this SM (forward-only)
         ];
     }
 
@@ -136,6 +137,7 @@ function wwtcKidMonths(array $kid): array
                 'isCurrent' => false,
                 'reportOpen' => false,
                 'holiday' => true,
+                'asOfJd' => $quotaJd, // same Tishrei as-of date as the quota
             ];
         }
     }
