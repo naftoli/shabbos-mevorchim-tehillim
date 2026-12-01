@@ -20,6 +20,7 @@ import { placeAmong } from '@/lib/placeRank.js'
 import { compareSoldiers } from '@/lib/soldierBoard.js'
 import { medalState } from '@/lib/medals.js'
 import { IS_DEMO } from '@/lib/liveMode.js'
+import { normalizeTexts, readDemoArmyDedication, writeDemoArmyDedication } from '@/lib/armyDedication.js'
 import { splitIncompleteNames } from '@/lib/notCompleted.js'
 import { sortClasses, sortPlatoons } from '@/lib/classOrder.js'
 import { formatClassName } from '@/lib/formatClassName.js'
@@ -1058,28 +1059,19 @@ export async function getPlatoonReport(classId, monthIdx = CURRENT_MONTH_INDEX, 
   return null
 }
 
-const ARMY_DEDICATION_KEY = 'wwtc.demo.armyDedication'
-function loadArmyDedications() {
-  try { return JSON.parse(localStorage.getItem(ARMY_DEDICATION_KEY) || '{}') } catch { return {} }
-}
 export async function getArmyDedication(period) {
   if (!IS_DEMO) return mashpia.getDedication({ scope: 'army', ...(period || {}) })
   const year = period?.year || CAMPAIGN_YEAR
   const month = period?.month || CURRENT_MONTH
-  const all = loadArmyDedications()
-  const key = `${year}|${month}`
-  if (Object.prototype.hasOwnProperty.call(all, key)) return all[key]
-  if (String(year) === String(CAMPAIGN_YEAR) && month === CURRENT_MONTH) return ARMY_DEDICATION
-  return null
+  const fallback = String(year) === String(CAMPAIGN_YEAR) && month === CURRENT_MONTH ? ARMY_DEDICATION : null
+  return readDemoArmyDedication({ year, month }, fallback)
 }
 export async function setArmyDedication(text, period) {
-  if (!IS_DEMO) return mashpia.setDedication({ scope: 'army', text, ...(period || {}) })
+  const texts = normalizeTexts(text)
+  if (!IS_DEMO) return mashpia.setDedication({ scope: 'army', text: texts.en || '', texts, ...(period || {}) })
   const year = period?.year || CAMPAIGN_YEAR
   const month = period?.month || CURRENT_MONTH
-  const all = loadArmyDedications()
-  const value = String(text || '').trim() ? { month, year, text: String(text).trim() } : null
-  all[`${year}|${month}`] = value
-  try { localStorage.setItem(ARMY_DEDICATION_KEY, JSON.stringify(all)) } catch { /* ignore */ }
+  const value = writeDemoArmyDedication(texts, { year, month })
   invalidate()
   return value
 }

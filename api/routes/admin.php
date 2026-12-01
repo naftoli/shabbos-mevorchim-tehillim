@@ -320,6 +320,8 @@ if (($method === 'PUT' || $method === 'POST') && $path === '/dedication') {
     $year = isset($in['year']) && $in['year'] !== '' ? (int) $in['year'] : wwtcYear();
     $month = trim((string) ($in['month'] ?? wwtcMonthForDate(wwtcCurrentDate())));
     $text = trim((string) ($in['text'] ?? ''));
+    $texts = wwtcDedicationTexts($in, $text);
+    $text = $texts['en'] ?? '';
     $schoolId = $scope === 'school' ? (int) ($in['schoolId'] ?? 0) : 0;
     if ($scope === 'army' && ($actor['auth'] ?? '') !== 'super') {
         wwtcError('Only HQ can set the army dedication.', 403);
@@ -334,23 +336,43 @@ if (($method === 'PUT' || $method === 'POST') && $path === '/dedication') {
     if (!wwtcDedicationsReady()) {
         wwtcError('Dedication storage is not installed yet. Run api/sql/wwtc_dedications.sql on mashpia.', 503);
     }
-    if ($text === '') {
+    $extra = $texts;
+    unset($extra['en']);
+    if ($text === '' && $extra === []) {
         $del = $MASHPIA_DB->prepare(
             'DELETE FROM wwtc_dedications WHERE scope = :s AND campaign_year = :y AND month_name = :m AND school_id = :id'
         );
         $del->execute([':s' => $scope, ':y' => $year, ':m' => $month, ':id' => $schoolId]);
         wwtcJson(['dedication' => null]);
     }
-    $save = $MASHPIA_DB->prepare(
-        'INSERT INTO wwtc_dedications (scope, school_id, campaign_year, month_name, body, updated_by)
-         VALUES (:s, :id, :y, :m, :body, :who)
-         ON DUPLICATE KEY UPDATE body = VALUES(body), updated_by = VALUES(updated_by)'
-    );
-    $save->execute([
-        ':s' => $scope, ':id' => $schoolId, ':y' => $year, ':m' => $month,
-        ':body' => $text, ':who' => (string) ($actor['id'] ?? ''),
-    ]);
-    wwtcJson(['dedication' => ['text' => $text, 'year' => $year, 'month' => $month]]);
+    $bodies = $extra === [] ? null : json_encode($extra, JSON_UNESCAPED_UNICODE);
+    if (wwtcDedicationBodiesReady()) {
+        $save = $MASHPIA_DB->prepare(
+            'INSERT INTO wwtc_dedications (scope, school_id, campaign_year, month_name, body, bodies, updated_by)
+             VALUES (:s, :id, :y, :m, :body, :bodies, :who)
+             ON DUPLICATE KEY UPDATE body = VALUES(body), bodies = VALUES(bodies), updated_by = VALUES(updated_by)'
+        );
+        $save->execute([
+            ':s' => $scope, ':id' => $schoolId, ':y' => $year, ':m' => $month,
+            ':body' => $text, ':bodies' => $bodies, ':who' => (string) ($actor['id'] ?? ''),
+        ]);
+    } else {
+        // The language column is not installed yet. Keep today's English-only row.
+        if ($text === '') {
+            wwtcError('Dedication languages are not installed yet. Run api/sql/wwtc_dedication_langs.sql on mashpia.', 503);
+        }
+        $save = $MASHPIA_DB->prepare(
+            'INSERT INTO wwtc_dedications (scope, school_id, campaign_year, month_name, body, updated_by)
+             VALUES (:s, :id, :y, :m, :body, :who)
+             ON DUPLICATE KEY UPDATE body = VALUES(body), updated_by = VALUES(updated_by)'
+        );
+        $save->execute([
+            ':s' => $scope, ':id' => $schoolId, ':y' => $year, ':m' => $month,
+            ':body' => $text, ':who' => (string) ($actor['id'] ?? ''),
+        ]);
+        $texts = ['en' => $text];
+    }
+    wwtcJson(['dedication' => ['text' => $text, 'texts' => $texts, 'year' => $year, 'month' => $month]]);
 }
 
 if ($method === 'GET' && $path === '/hq/verify') {

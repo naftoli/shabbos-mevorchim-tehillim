@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS wwtc_dedications (
   campaign_year INT NOT NULL,
   month_name VARCHAR(32) NOT NULL,
   body TEXT NOT NULL,
+  bodies TEXT NULL,
   updated_by VARCHAR(64) NULL,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
