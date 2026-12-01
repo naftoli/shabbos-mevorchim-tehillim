@@ -84,6 +84,8 @@ function varsFor(ctx, text) {
     kapitlachSaid: cur?.said ?? '',
     kapitlachLabel: cur?.quotaLabel ?? '',
     left: left ?? '',
+    // The sheet writes the remaining-kapitlach placeholder as this phrase.
+    'kapitlachQuota minus kapitlachSaid': left ?? '',
     missionsTotal: ctx?.progress?.missionsTotal ?? 0,
     missionsToNext: medal?.missionsToNext ?? '',
     'medal.current': medal?.current?.name ?? '',
