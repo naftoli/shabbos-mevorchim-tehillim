@@ -4,6 +4,7 @@ import { IS_DEMO } from './lib/liveMode.js'
 import { useAuth } from './context/AuthContext.jsx'
 import { Button, Card, Spinner } from './components/ui.jsx'
 import Layout from './components/Layout.jsx'
+import ScrollOnNavigate from './components/ScrollOnNavigate.jsx'
 import Home from './pages/Home.jsx'
 import SchoolCampaign from './pages/SchoolCampaign.jsx'
 import Ladders from './pages/Ladders.jsx'
@@ -92,6 +93,7 @@ function HandoffGate({ children }) {
 export default function App() {
   return (
     <Layout>
+      <ScrollOnNavigate />
       <KeepDemoQuery />
       <HandoffGate>
       <Routes>
