@@ -6,6 +6,7 @@ import { collectDemoGraphics, demoPlatoonGraphicRows, isDemoArchivePeriod } from
 import { previousCampaignMonth, topGraphicId } from './monthGraphics.js'
 import { normalizeCampaignMonth } from './platoonGrade.js'
 import { decorateGraphics } from './platoonGraphics.js'
+import { loadProfile } from './authSession.js'
 
 const STORAGE_KEY = 'wwtc.demo.platoonOffice'
 
@@ -38,14 +39,7 @@ function saveState(state) {
 }
 
 function readAdmin() {
-  try {
-    const raw = localStorage.getItem('wwtc_session_admin')
-    if (!raw) return null
-    const parsed = JSON.parse(raw)
-    return parsed?.data || null
-  } catch {
-    return null
-  }
+  return loadProfile('wwtc_session_admin')
 }
 
 function monthMatches(period) {

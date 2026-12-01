@@ -29,7 +29,7 @@ if ($method === 'POST' && $path === '/soldier/login') {
     $token = wwtcIssueToken('kid', (int) $kid['user_id'], ['serial' => (string) $kid['user_serial']]);
     wwtcJson([
         'token' => $token,
-        'expiresIn' => (int) (wwtcEnv('WWTC_TOKEN_TTL') ?: 43200),
+        'expiresIn' => wwtcTokenTtl(),
         'soldier' => wwtcSafeKid($kid),
     ]);
 }
@@ -83,7 +83,7 @@ if ($method === 'POST' && $path === '/soldier/handoff') {
     $token = wwtcIssueToken('kid', (int) $kid['user_id'], ['serial' => (string) $kid['user_serial']]);
     wwtcJson([
         'token' => $token,
-        'expiresIn' => (int) (wwtcEnv('WWTC_TOKEN_TTL') ?: 43200),
+        'expiresIn' => wwtcTokenTtl(),
         'soldier' => wwtcSafeKid($kid),
     ]);
 }
@@ -115,7 +115,7 @@ if ($method === 'POST' && $path === '/admin/login') {
     $token = wwtcIssueToken('admin', $adminId, ['auth' => $admin['auth'] ?? '']);
     wwtcJson([
         'token' => $token,
-        'expiresIn' => (int) (wwtcEnv('WWTC_TOKEN_TTL') ?: 43200),
+        'expiresIn' => wwtcTokenTtl(),
         'admin' => [
             'kind' => ($admin['auth'] ?? '') === 'super' ? 'super' : 'school',
             'name' => trim(($admin['first'] ?? '') . ' ' . ($admin['last'] ?? '')),

@@ -18,6 +18,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/compat.php';
+require_once __DIR__ . '/tokenTtl.php';
 require_once __DIR__ . '/hebrewYear.php';
 require_once __DIR__ . '/schoolYear.php';
 require_once __DIR__ . '/schoolSettings.php';
@@ -506,7 +507,7 @@ function wwtcVerifySignedPayload(string $token): ?array
 
 function wwtcIssueToken(string $type, int $id, array $extra = []): string
 {
-    $ttl = (int) (wwtcEnv('WWTC_TOKEN_TTL') ?: 43200);
+    $ttl = wwtcTokenTtl();
     return wwtcSignPayload(array_merge([
         'v' => 1,
         'type' => $type,
