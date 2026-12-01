@@ -6,7 +6,7 @@ import GraphicMonthField from '@/components/GraphicMonthField.jsx'
 import PlatoonGraphicPreview from '@/components/PlatoonGraphicPreview.jsx'
 import { useLiveData } from '@/lib/useLiveData.js'
 import { CAMPAIGN_YEAR, getPublicPlatoonGraphics, CURRENT_MONTH } from '@/services/api.js'
-import { MONTH_HEB } from '@/data/ladders.js'
+import { useMonthLabel } from '@/lib/monthLabel.js'
 import { downloadPoster } from '@/lib/graphicPoster.js'
 import { IS_DEMO } from '@/lib/liveMode.js'
 import { parentShareMessage, withDemoFlag } from '@/lib/monthGraphics.js'
@@ -18,6 +18,7 @@ import {
 } from '@/lib/platoonGraphics.js'
 
 export default function PlatoonGraphics() {
+  const labels = useMonthLabel()
   const { schoolId } = useParams()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
@@ -162,7 +163,7 @@ export default function PlatoonGraphics() {
               <div className="min-w-0">
                 <h2 className="font-display text-2xl font-black text-navy">{selected.name}</h2>
                 <p className="text-sm text-muted">
-                  <span className="font-heb">{MONTH_HEB[month] || month}</span>
+                  <span className={labels.className}>{labels.label(month)}</span>
                   {year ? ` · ${year}` : ''} · {selected.graphics.length} {selected.graphics.length === 1 ? 'graphic' : 'graphics'}
                 </p>
               </div>

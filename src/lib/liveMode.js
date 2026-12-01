@@ -26,7 +26,13 @@ function readDemoFlag() {
     try { sessionStorage.setItem('wwtc.demo', on ? '1' : '0') } catch { /* private mode */ }
     return on
   }
-  try { return sessionStorage.getItem('wwtc.demo') === '1' } catch { return false }
+  try {
+    const saved = sessionStorage.getItem('wwtc.demo')
+    if (saved !== null) return saved === '1'
+  } catch { /* private mode */ }
+  // The Netlify demo has no PHP API. It stays on the anonymized roster
+  // unless the visitor asks for live data with ?demo=0.
+  return typeof window !== 'undefined' && /\.netlify\.app$/.test(window.location.hostname)
 }
 
 export const IS_DEMO = readDemoFlag()

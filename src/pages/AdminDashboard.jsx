@@ -5,7 +5,10 @@ import { useLiveData } from '@/lib/useLiveData.js'
 import { Card, Pill, Button, SchoolLogo } from '@/components/ui.jsx'
 import { PageHero } from './_page.jsx'
 import { fmt } from '@/lib/format.js'
-import { GRADE_LABEL, LADDERS, MONTH_HEB, finishGrade } from '@/data/ladders.js'
+import { GRADE_LABEL, LADDERS, finishGrade } from '@/data/ladders.js'
+import { useMonthLabel } from '@/lib/monthLabel.js'
+import { SITE_LANGS } from '@/lib/pageTranslate.js'
+import { dedicationTexts } from '@/lib/dedicationText.js'
 import { hiddenForScope, ladderOverrideMap, openLadders } from '@/lib/schoolLadders.js'
 import { sortClasses } from '@/lib/classOrder.js'
 import { PLAIN_MONTHS } from '@/lib/hebrewYear.js'
@@ -43,10 +46,9 @@ function HqTools() {
   const { data: dedication, reload: reloadDedication } = useLiveData(() => getArmyDedication(), [])
   // getArmyDedication is async, so `dedication` is null on the first render and
   // arrives a moment later. `draft` is null until the admin actually types;
-  // until then the textarea shows whatever is already saved (`dedication.text`),
-  // so returning to the page always shows the existing dedication.
+  // until then each box shows whatever is already saved for that language.
   const [draft, setDraft] = useState(null)
-  const text = draft ?? (dedication?.text || '')
+  const texts = draft ?? dedicationTexts(dedication)
   const [savedNote, setSavedNote] = useState('')
   return (
     <Card className="p-5 sm:p-6">
@@ -66,8 +68,20 @@ function HqTools() {
       ) : null}
       <div className="mt-5">
         <p className="sh">Army dedication</p>
-        <textarea value={text} onChange={(e) => setDraft(e.target.value)} rows={3} placeholder="This month’s Tehillim is dedicated…" className="mt-2 w-full rounded-xl border border-line bg-[#eef4ff] px-3 py-2 text-navy" />
-        <Button variant="navy" className="mt-2" onClick={async () => { await setArmyDedication(text); setSavedNote('Saved for this month.'); reloadDedication() }}>Save dedication</Button>
+        {SITE_LANGS.map((item) => (
+          <label key={item.code} className="mt-3 block" data-no-translate>
+            <span className="text-sm font-semibold text-navy">{item.label}</span>
+            <textarea
+              value={texts[item.code] || ''}
+              onChange={(e) => setDraft({ ...texts, [item.code]: e.target.value })}
+              rows={3}
+              placeholder={item.code === 'en' ? 'This month’s Tehillim is dedicated…' : ''}
+              dir={item.code === 'he' ? 'rtl' : 'ltr'}
+              className="mt-1 w-full rounded-xl border border-line bg-[#eef4ff] px-3 py-2 text-navy"
+            />
+          </label>
+        ))}
+        <Button variant="navy" className="mt-2" onClick={async () => { await setArmyDedication(texts); setSavedNote('Saved for this month.'); setDraft(null); reloadDedication() }}>Save dedication</Button>
         {savedNote ? <p className="mt-2 text-sm text-green">{savedNote}</p> : null}
       </div>
     </Card>
@@ -80,6 +94,7 @@ function HqTools() {
 // HQ always sees this card. A school admin sees the picker only after HQ
 // turns on "allow this school to pick its own start month".
 function SchoolYearSetting({ school, isSuper, onSaved }) {
+  const labels = useMonthLabel()
   const saved = firstMonthFromRow(school)
   const savedAllow = allowSchoolPickFromRow(school)
   const [month, setMonth] = useState(saved)
@@ -125,7 +140,7 @@ function SchoolYearSetting({ school, isSuper, onSaved }) {
       <p className="sh">School year starts in</p>
       <p className="mt-1 text-sm text-muted">
         Every school starts in Tishrei, the first month of the campaign year, unless HQ sets another month.
-        {' '}<span className="font-heb">{MONTH_HEB[month]}</span> is quota position 1.
+        {' '}<span className={labels.className}>{labels.label(month)}</span> is quota position 1.
         The grade ends in {gradeEndMonth(month)}.
       </p>
       {isSuper ? (
@@ -157,7 +172,7 @@ function SchoolYearSetting({ school, isSuper, onSaved }) {
             className="min-h-11 w-full rounded-xl border border-line bg-[#eef4ff] px-3 py-2 sm:min-h-0 sm:w-auto"
           >
             {PLAIN_MONTHS.map((name) => (
-              <option key={name} value={name}>{name} · {MONTH_HEB[name]}</option>
+              <option key={name} value={name}>{name} · {labels.label(name)}</option>
             ))}
           </select>
         </label>
@@ -501,6 +516,7 @@ function SchoolLadderSetting({ school, onSaved }) {
 
 // School admins add / edit / remove their school's monthly dedication.
 function DedicationEditor({ school, onSaved, month }) {
+  const labels = useMonthLabel()
   const [editing, setEditing] = useState(false)
   const [text, setText] = useState(school.dedication?.text || '')
   const open = () => { setText(school.dedication?.text || ''); setEditing(true) }
@@ -509,7 +525,7 @@ function DedicationEditor({ school, onSaved, month }) {
   return (
     <Card className="p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="sh">Dedication · <span className="font-heb">{MONTH_HEB[month] ?? month}</span></p>
+        <p className="sh">Dedication · <span className={labels.className}>{labels.label(month)}</span></p>
         {!editing ? (
           <div className="flex gap-2">
             <Button variant="outline" className="!px-3 !py-1 !text-sm max-sm:!min-h-11" onClick={open}>{school.dedication ? 'Edit' : 'Add dedication'}</Button>

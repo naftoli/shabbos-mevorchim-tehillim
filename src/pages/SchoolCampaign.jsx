@@ -8,7 +8,7 @@ import { PerfectPlatoonLogo, TopBaseBadge } from '@/components/brandMarks.jsx'
 import SoldierLeaderboard from '@/components/SoldierLeaderboard.jsx'
 import { fmt } from '@/lib/format.js'
 import { asset } from '@/lib/asset.js'
-import { MONTH_HEB } from '@/data/ladders.js'
+import { useMonthLabel } from '@/lib/monthLabel.js'
 import { useLiveData } from '@/lib/useLiveData.js'
 import { raceMetric, rankByRace } from '@/lib/schoolRace.js'
 import { sortClasses } from '@/lib/classOrder.js'
@@ -38,6 +38,7 @@ const classMono = (c) => {
 }
 
 export default function SchoolCampaign() {
+  const labels = useMonthLabel()
   const { schoolId } = useParams()
   const [params] = useSearchParams()
   const yearParam = params.get('year')
@@ -93,7 +94,7 @@ export default function SchoolCampaign() {
         <div className="mx-auto flex max-w-[1400px] items-start gap-3 px-4 py-8 sm:gap-4 sm:px-6 sm:py-10 lg:px-10">
           <SchoolLogo school={school} size={72} className="!h-14 !w-14 ring-2 ring-white/30 sm:!h-[72px] sm:!w-[72px]" />
           <div className="min-w-0 flex-1">
-            <p className="font-display text-[13px] font-semibold uppercase tracking-[0.1em] text-gold">Base Campaign · <span className="font-heb">{MONTH_HEB[month] ?? month}</span></p>
+            <p className="font-display text-[13px] font-semibold uppercase tracking-[0.1em] text-gold">Base Campaign · <span className={labels.className}>{labels.label(month)}</span></p>
             <h1 className="min-w-0 break-words font-display text-[1.65rem] font-black leading-tight text-white sm:text-4xl">{school.name}</h1>
             <p className="text-white/80">{school.city ? `${school.city} · ` : ''}{fmt(school.kids)} soldiers</p>
           </div>
@@ -105,7 +106,7 @@ export default function SchoolCampaign() {
         {/* Goal meter — kapitlach, minutes and soldiers finished */}
         <Card className="p-6 sm:p-8">
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-            <p className="sh">This month · <span className="font-heb">{MONTH_HEB[month] ?? month}</span></p>
+            <p className="sh">This month · <span className={labels.className}>{labels.label(month)}</span></p>
             {school.pct >= 100 ? <QuotaReached /> : null}
           </div>
           <QuotaBars
@@ -118,7 +119,7 @@ export default function SchoolCampaign() {
         {/* Dedication */}
         {school.dedication ? (
           <Card className="border-l-4 border-gold p-5 sm:p-6">
-            <p className="sh">Dedication · <span className="font-heb">{MONTH_HEB[school.dedication.month]}</span></p>
+            <p className="sh">Dedication · <span className={labels.className}>{labels.label(school.dedication.month)}</span></p>
             <p className="mt-1 font-display text-lg italic text-navy">{school.dedication.text}</p>
           </Card>
         ) : null}
@@ -128,7 +129,7 @@ export default function SchoolCampaign() {
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <div className="flex min-w-0 items-center gap-3">
               <PerfectPlatoonLogo className="h-12 w-auto sm:h-14" />
-              <h2 className="min-w-0 font-display text-xl font-black text-navy">Perfect Platoons · <span className="font-heb">{MONTH_HEB[month] ?? month}</span></h2>
+              <h2 className="min-w-0 font-display text-xl font-black text-navy">Perfect Platoons · <span className={labels.className}>{labels.label(month)}</span></h2>
             </div>
             <span className="inline-flex items-center gap-1 rounded-full bg-green/15 px-3 py-1 font-cond text-sm font-bold uppercase tracking-wide text-green"><StarMark className="h-4 w-4" /> {fmt(perfect.length)} this month</span>
           </div>

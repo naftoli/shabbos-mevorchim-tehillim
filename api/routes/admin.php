@@ -320,6 +320,7 @@ if (($method === 'PUT' || $method === 'POST') && $path === '/dedication') {
     $year = isset($in['year']) && $in['year'] !== '' ? (int) $in['year'] : wwtcYear();
     $month = trim((string) ($in['month'] ?? wwtcMonthForDate(wwtcCurrentDate())));
     $text = trim((string) ($in['text'] ?? ''));
+    $packed = wwtcDedicationPack($text, $in['texts'] ?? null);
     $schoolId = $scope === 'school' ? (int) ($in['schoolId'] ?? 0) : 0;
     if ($scope === 'army' && ($actor['auth'] ?? '') !== 'super') {
         wwtcError('Only HQ can set the army dedication.', 403);
@@ -334,7 +335,7 @@ if (($method === 'PUT' || $method === 'POST') && $path === '/dedication') {
     if (!wwtcDedicationsReady()) {
         wwtcError('Dedication storage is not installed yet. Run api/sql/wwtc_dedications.sql on mashpia.', 503);
     }
-    if ($text === '') {
+    if ($packed === '') {
         $del = $MASHPIA_DB->prepare(
             'DELETE FROM wwtc_dedications WHERE scope = :s AND campaign_year = :y AND month_name = :m AND school_id = :id'
         );
@@ -348,9 +349,10 @@ if (($method === 'PUT' || $method === 'POST') && $path === '/dedication') {
     );
     $save->execute([
         ':s' => $scope, ':id' => $schoolId, ':y' => $year, ':m' => $month,
-        ':body' => $text, ':who' => (string) ($actor['id'] ?? ''),
+        ':body' => $packed, ':who' => (string) ($actor['id'] ?? ''),
     ]);
-    wwtcJson(['dedication' => ['text' => $text, 'year' => $year, 'month' => $month]]);
+    $decoded = wwtcDedicationUnpack($packed);
+    wwtcJson(['dedication' => $decoded + ['year' => $year, 'month' => $month]]);
 }
 
 if ($method === 'GET' && $path === '/hq/verify') {

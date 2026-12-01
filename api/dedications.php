@@ -12,6 +12,59 @@ function wwtcDedicationsReady(): bool
     return wwtcColumnExists('wwtc_dedications', 'body');
 }
 
+/**
+ * One body column holds either the original English line, or a JSON object of
+ * language code to text. No new column, so the existing table keeps working.
+ */
+function wwtcDedicationUnpack(string $body): array
+{
+    $trim = ltrim($body);
+    if ($trim !== '' && $trim[0] === '{') {
+        $parsed = json_decode($body, true);
+        if (is_array($parsed)) {
+            $texts = [];
+            foreach ($parsed as $code => $value) {
+                if (!is_string($code) || !is_string($value)) {
+                    continue;
+                }
+                $line = trim($value);
+                if ($line !== '') {
+                    $texts[$code] = $line;
+                }
+            }
+            if ($texts) {
+                return ['text' => (string) ($texts['en'] ?? ''), 'texts' => $texts];
+            }
+        }
+    }
+    return ['text' => $body];
+}
+
+function wwtcDedicationPack(string $text, $texts): string
+{
+    if (!is_array($texts)) {
+        return $text;
+    }
+    $clean = [];
+    foreach ($texts as $code => $value) {
+        if (!is_string($code) || !is_string($value)) {
+            continue;
+        }
+        $line = trim($value);
+        if ($line !== '') {
+            $clean[$code] = $line;
+        }
+    }
+    if (!$clean) {
+        return '';
+    }
+    if (count($clean) === 1 && isset($clean['en'])) {
+        return $clean['en'];
+    }
+    $json = json_encode($clean, JSON_UNESCAPED_UNICODE);
+    return is_string($json) ? $json : $text;
+}
+
 function wwtcDedicationRead(string $scope, int $year, string $month, int $schoolId): ?array
 {
     if (!wwtcDedicationsReady()) {
@@ -28,5 +81,6 @@ function wwtcDedicationRead(string $scope, int $year, string $month, int $school
     if (!$row) {
         return null;
     }
-    return ['text' => (string) $row['body'], 'year' => (int) $row['campaign_year'], 'month' => (string) $row['month_name']];
+    $decoded = wwtcDedicationUnpack((string) $row['body']);
+    return $decoded + ['year' => (int) $row['campaign_year'], 'month' => (string) $row['month_name']];
 }

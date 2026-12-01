@@ -20,6 +20,7 @@ import { placeAmong } from '@/lib/placeRank.js'
 import { compareSoldiers } from '@/lib/soldierBoard.js'
 import { medalState } from '@/lib/medals.js'
 import { IS_DEMO } from '@/lib/liveMode.js'
+import { normalizeDedicationInput } from '@/lib/dedicationText.js'
 import { splitIncompleteNames } from '@/lib/notCompleted.js'
 import { sortClasses, sortPlatoons } from '@/lib/classOrder.js'
 import { formatClassName } from '@/lib/formatClassName.js'
@@ -1059,8 +1060,21 @@ export async function getPlatoonReport(classId, monthIdx = CURRENT_MONTH_INDEX, 
 }
 
 const ARMY_DEDICATION_KEY = 'wwtc.demo.armyDedication'
+// Demo dedications stay in memory for this tab, and in localStorage when the
+// browser allows it. Tests and private mode still see the save.
+let armyDedicationMemory = {}
 function loadArmyDedications() {
-  try { return JSON.parse(localStorage.getItem(ARMY_DEDICATION_KEY) || '{}') } catch { return {} }
+  try {
+    const raw = localStorage.getItem(ARMY_DEDICATION_KEY)
+    if (raw) {
+      armyDedicationMemory = JSON.parse(raw)
+    }
+  } catch { /* private mode or a blocked store */ }
+  return armyDedicationMemory
+}
+function saveArmyDedications(all) {
+  armyDedicationMemory = all
+  try { localStorage.setItem(ARMY_DEDICATION_KEY, JSON.stringify(all)) } catch { /* private mode */ }
 }
 export async function getArmyDedication(period) {
   if (!IS_DEMO) return mashpia.getDedication({ scope: 'army', ...(period || {}) })
@@ -1073,13 +1087,24 @@ export async function getArmyDedication(period) {
   return null
 }
 export async function setArmyDedication(text, period) {
-  if (!IS_DEMO) return mashpia.setDedication({ scope: 'army', text, ...(period || {}) })
+  const texts = normalizeDedicationInput(text)
+  const english = texts.en || ''
+  if (!IS_DEMO) {
+    return mashpia.setDedication({
+      scope: 'army',
+      text: english,
+      texts,
+      ...(period || {}),
+    })
+  }
   const year = period?.year || CAMPAIGN_YEAR
   const month = period?.month || CURRENT_MONTH
   const all = loadArmyDedications()
-  const value = String(text || '').trim() ? { month, year, text: String(text).trim() } : null
+  const value = Object.keys(texts).length
+    ? { month, year, text: english, texts }
+    : null
   all[`${year}|${month}`] = value
-  try { localStorage.setItem(ARMY_DEDICATION_KEY, JSON.stringify(all)) } catch { /* ignore */ }
+  saveArmyDedications(all)
   invalidate()
   return value
 }

@@ -5,7 +5,7 @@ import { Input } from '@/components/ui.jsx'
 import { useLiveData } from '@/lib/useLiveData.js'
 import { getPerfectPlatoons, getSchool } from '@/services/api.js'
 import { schoolCampaignPath, useCampaignClock } from '@/lib/useCampaignClock.js'
-import { MONTH_HEB } from '@/data/ladders.js'
+import { useMonthLabel } from '@/lib/monthLabel.js'
 import { fmt } from '@/lib/format.js'
 import { asset } from '@/lib/asset.js'
 import { platoonKey } from '@/lib/perfectPlatoons.js'
@@ -19,6 +19,7 @@ import { PerfectPlatoonLogo } from '@/components/brandMarks.jsx'
 // completed their quota. With ?school=<id> it narrows to one school and drops
 // the school name from each chip (you're already inside that school).
 export default function PerfectPlatoons() {
+  const labels = useMonthLabel()
   const [params] = useSearchParams()
   const schoolId = params.get('school')
   const yearParam = params.get('year')
@@ -62,9 +63,9 @@ export default function PerfectPlatoons() {
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <span className="inline-flex items-center gap-2 rounded-full bg-green/15 px-4 py-1.5 font-cond text-base font-bold uppercase tracking-wide text-green">
             {stillLoading ? (
-              <><span className="font-heb">{MONTH_HEB[month] ?? month}</span></>
+              <><span className={labels.className}>{labels.label(month)}</span></>
             ) : (
-              <>🎉 {fmt(all.length)} this month · <span className="font-heb">{MONTH_HEB[month] ?? month}</span></>
+              <>🎉 {fmt(all.length)} this month · <span className={labels.className}>{labels.label(month)}</span></>
             )}
           </span>
           {!stillLoading && all.length ? (

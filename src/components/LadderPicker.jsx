@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { Card, Badge } from '@/components/ui.jsx'
 import {
-  MONTH_HEB,
   GRADES,
   GRADE_LABEL,
   finishGrade,
 } from '@/data/ladders.js'
+import { useMonthLabel } from '@/lib/monthLabel.js'
 import { openLadders } from '@/lib/schoolLadders.js'
 import { currentHebrewYear } from '@/lib/hebrewYear.js'
 import { DEFAULT_FIRST_MONTH, quotaForSchool, schoolYearMonthNames } from '@/lib/schoolYear.js'
@@ -34,6 +34,7 @@ function LadderButton({ ladder, active, onClick }) {
 }
 
 export default function LadderPicker({ grade: fixedGrade, ladder: initialLadder, onChoose, year, firstMonth = DEFAULT_FIRST_MONTH, anchorMonth = null, hiddenLadders = null }) {
+  const labels = useMonthLabel()
   const months = schoolYearMonthNames(firstMonth, year ?? currentHebrewYear(), anchorMonth || 'Tishrei')
   const [grade, setGrade] = useState(fixedGrade ?? '5')
   const ladders = openLadders(grade, hiddenLadders)
@@ -104,7 +105,7 @@ export default function LadderPicker({ grade: fixedGrade, ladder: initialLadder,
               const cell = quotaForSchool(grade, mo, activeLadder, firstMonth)
               return (
                 <tr key={mo} className="border-t border-[var(--color-line)]">
-                  <td className="px-5 py-2 font-heb font-semibold text-navy">{MONTH_HEB[mo]}</td>
+                  <td className={`px-5 py-2 font-semibold text-navy ${labels.className}`}>{labels.label(mo)}</td>
                   <td className="px-5 py-2">
                     <span className="font-heb text-lg text-navy">{cell?.k ?? '—'}</span>
                     {cell ? <span className="ml-2 text-muted">({cell.v} kapitlach)</span> : null}

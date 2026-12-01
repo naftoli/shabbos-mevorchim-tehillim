@@ -1,11 +1,16 @@
-// Visible-page French from the static locale. Nothing is fetched.
+// Visible-page translation from the static locale files. Nothing is fetched.
 // Serials, dates of birth, and passwords are left as written.
 
 import { lookup, norm } from './i18n.js'
 
 export const TARGET_LANGS = [
+  { code: 'he', label: 'Hebrew' },
+  { code: 'ru', label: 'Russian' },
+  { code: 'it', label: 'Italian' },
   { code: 'fr', label: 'French' },
 ]
+
+export const SITE_LANGS = [{ code: 'en', label: 'English' }, ...TARGET_LANGS]
 
 export const LANG_STORAGE_KEY = 'wwtc.lang'
 
@@ -31,9 +36,10 @@ export function writeStoredLang(storage, lang) {
   try { storage.setItem(LANG_STORAGE_KEY, next) } catch { /* private mode */ }
 }
 
-// French stays left to right. English is the page language until a choice.
+// Hebrew is the only right-to-left language. The others stay left to right.
 export function htmlAttrsFor(lang) {
-  if (lang === 'fr') return { dir: 'ltr', lang: 'fr' }
+  if (lang === 'he') return { dir: 'rtl', lang: 'he' }
+  if (TARGET_CODES.includes(lang)) return { dir: 'ltr', lang }
   return { dir: 'ltr', lang: 'en' }
 }
 
@@ -133,7 +139,7 @@ function consider(node, channel, read, write, lang) {
   else english = current
   const { lead, core, tail } = splitEdges(english)
   if (!shouldTranslateText(core)) return
-  const hit = lookup(lang, core)
+  const hit = lookup(lang, core, { paragraphs: true })
   if (hit === core) return
   const next = lead + hit + tail
   if (current !== next) write(next)
@@ -258,9 +264,9 @@ function walk(root, lang) {
   })
 }
 
-/** Swap visible English copy for the French locale. No network. */
+/** Swap visible English copy for the chosen static locale. No network. */
 export function applyLocale(root, lang) {
-  if (!root || lang !== 'fr') return
+  if (!root || !TARGET_CODES.includes(lang)) return
   prune()
   applyBlocks(root, lang)
   for (const el of joinedCandidates(root, lang)) {

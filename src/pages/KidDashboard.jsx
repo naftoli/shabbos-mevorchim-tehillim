@@ -13,7 +13,8 @@ import StreakBar from '@/components/StreakBar.jsx'
 import { getKidProgress, recordMonth, setKidLadder, getKidSocial, CAMPAIGN_YEAR, CURRENT_MONTH } from '@/services/api.js'
 import { useLiveData } from '@/lib/useLiveData.js'
 import { IS_DEMO } from '@/lib/liveMode.js'
-import { GRADE_LABEL, MONTH_HEB, LADDERS, finishGrade, toHebrewNumeral } from '@/data/ladders.js'
+import { GRADE_LABEL, LADDERS, finishGrade, toHebrewNumeral } from '@/data/ladders.js'
+import { useMonthLabel } from '@/lib/monthLabel.js'
 import { openLadders } from '@/lib/schoolLadders.js'
 import { cellFor, formatKapitlachQuota, gradesThrough } from '@/lib/customLadder.js'
 import { DEFAULT_FIRST_MONTH, quotaForSchool, quotaSheetMonth } from '@/lib/schoolYear.js'
@@ -63,6 +64,7 @@ function LadderGlyph(props) {
 }
 
 export default function KidDashboard() {
+  const labels = useMonthLabel()
   const { kid, logoutKid, changeLadder } = useAuth()
   const navigate = useNavigate()
   const { data: progress, loading: progressLoading, error: progressError, reload: reloadProgress } = useLiveData(
@@ -335,7 +337,7 @@ export default function KidDashboard() {
           <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-gold/40 bg-gold/10 px-4 py-3 text-center sm:flex-row sm:flex-wrap sm:gap-x-3 sm:gap-y-1">
             <span className="text-xl" aria-hidden="true">⏳</span>
             <span className="font-cond text-base uppercase leading-snug tracking-wide text-navy sm:text-lg">
-              Next Shabbos Mevorchim bentches <span className="font-heb">{MONTH_HEB[sMevorchim.monthEn] ?? sMevorchim.monthEn}</span>
+              Next Shabbos Mevorchim bentches <span className={labels.className}>{labels.label(sMevorchim.monthEn)}</span>
             </span>
             <span className="rounded-full bg-navy px-3 py-1 text-sm font-bold text-white">
               {sMevorchim.daysUntil <= 0 ? 'This Shabbos!' : sMevorchim.daysUntil === 1 ? 'Tomorrow' : `in ${sMevorchim.daysUntil} days`}
@@ -353,7 +355,7 @@ export default function KidDashboard() {
               <path d="M352 14l1.8 4.3 4.2.4-3.3 3 1 4.3-3.7-2.4-3.7 2.4 1-4.3-3.3-3 4.2-.4z" fill="#c3b1d6" opacity=".9" />
             </svg>
             <p className="relative text-center font-cond text-sm uppercase tracking-[0.14em] text-gold">You are reporting for</p>
-            <p className="relative mt-2 text-center font-heb text-4xl text-white">{MONTH_HEB[cur.month]} <span className="font-display text-3xl">this year</span></p>
+            <p className={`relative mt-2 text-center text-4xl text-white ${labels.className}`}>{labels.label(cur.month)} <span className="font-display text-3xl">this year</span></p>
             <div className="relative mt-5 grid grid-cols-2 gap-4 text-center">
               {[
                 ['design/icon-book.webp', 420, 280, 'Kapitlach', cur.quota, 'kapitlach'],
@@ -384,7 +386,7 @@ export default function KidDashboard() {
             {notice ? <p className={`mb-3 text-center text-sm font-semibold ${noticeTone === 'warn' ? 'text-navy' : 'text-green'}`}>{notice}</p> : null}
             {progress.flagged?.status === 'flagged' ? (
               <p className="mb-3 text-center text-sm font-semibold text-navy">
-                {progress.flagged.kapitlach} kapitlach{progress.flagged.minutes ? ` and ${progress.flagged.minutes} minutes` : ''} {progress.flagged.month ? <>for <span className="font-heb">{MONTH_HEB[progress.flagged.month] ?? progress.flagged.month}</span> </> : null}is flagged for review. It does not count yet.
+                {progress.flagged.kapitlach} kapitlach{progress.flagged.minutes ? ` and ${progress.flagged.minutes} minutes` : ''} {progress.flagged.month ? <>for <span className={labels.className}>{labels.label(progress.flagged.month)}</span> </> : null}is flagged for review. It does not count yet.
               </p>
             ) : null}
             {confirming?.kind === 'flag' ? (
@@ -412,7 +414,7 @@ export default function KidDashboard() {
               </div>
             ) : (
               <div className="rounded-2xl border border-navy/15 bg-navy/5 p-4 text-center sm:mx-auto sm:max-w-xl">
-                <p className="font-display text-base font-black text-navy">Reporting for <span className="font-heb">{MONTH_HEB[cur.month] ?? cur.month}</span> is closed</p>
+                <p className="font-display text-base font-black text-navy">Reporting for <span className={labels.className}>{labels.label(cur.month)}</span> is closed</p>
                 <p className="mt-1 text-sm text-muted">
                   You can enter your Tehillim up to a week after Shabbos Mevorchim.
                   {cur.said > 0 ? ' Your report above is saved.' : ' Ask your teacher if you still need to add it.'}
@@ -490,7 +492,7 @@ export default function KidDashboard() {
           <Card className="p-5 sm:p-6">
             <p className="sh">Where you stand this month</p>
             <p className="mt-1 text-xs text-muted">
-              <span className="font-heb">{MONTH_HEB[cur.month]}</span> — your school in the world, your platoon in your base, and you among the Chayolim in your base.
+              <span className={labels.className}>{labels.label(cur.month)}</span> — your school in the world, your platoon in your base, and you among the Chayolim in your base.
             </p>
             <div className="mt-4 grid gap-3 lg:grid-cols-3">
               {standPlaceCards(social).map((card) => {

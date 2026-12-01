@@ -6,7 +6,8 @@ import { Card, Button, SchoolLogo, ErrorNote, Textarea } from '@/components/ui.j
 import { CheckMark, IconImg, Meter, Pending, RaceToggle, StarMark } from '@/components/campaignBits.jsx'
 import { fmt } from '@/lib/format.js'
 import { asset } from '@/lib/asset.js'
-import { GRADE_LABEL, MONTH_HEB } from '@/data/ladders.js'
+import { GRADE_LABEL } from '@/data/ladders.js'
+import { useMonthLabel } from '@/lib/monthLabel.js'
 import { rankRace } from '@/lib/schoolRace.js'
 import { TopBaseBadge } from '@/components/brandMarks.jsx'
 import { BREADCRUMB_STYLE, MONTH_CHOOSER } from '@/lib/decisions.js'
@@ -91,6 +92,7 @@ function SchoolPlace({ rank }) {
 }
 
 export default function Reports() {
+  const labels = useMonthLabel()
   const { isAdmin, admin } = useAuth()
   const [params, setParams] = useSearchParams()
   const [sort, setSort] = useState('finished')
@@ -175,10 +177,10 @@ export default function Reports() {
                 key={chip.key}
                 type="button"
                 onClick={() => write({ y: year, m: chip.key })}
-                className={`rounded-xl px-3 py-1.5 font-heb text-lg transition ${chip.key === month ? 'text-white shadow-sm' : 'bg-card text-navy ring-1 ring-line hover:bg-track'}`}
+                className={`rounded-xl px-3 py-1.5 text-lg transition ${labels.className} ${chip.key === month ? 'text-white shadow-sm' : 'bg-card text-navy ring-1 ring-line hover:bg-track'}`}
                 style={chip.key === month ? { background: 'var(--grad-cta-green)' } : undefined}
               >
-                {MONTH_HEB[chip.key] || chip.key}
+                {labels.label(chip.key)}
               </button>
             ))}
           </div>

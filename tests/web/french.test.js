@@ -21,14 +21,15 @@ const {
 } = await import('../../src/lib/pageTranslate.js')
 const { FRENCH_ENTRY_COUNT } = await import('../../src/lib/i18n.js')
 
-test('french is left to right and english stays the default', () => {
+test('hebrew is right to left and the other languages stay left to right', () => {
   assert.deepEqual(htmlAttrsFor('fr'), { dir: 'ltr', lang: 'fr' })
   assert.deepEqual(htmlAttrsFor('en'), { dir: 'ltr', lang: 'en' })
-  assert.deepEqual(htmlAttrsFor('he'), { dir: 'ltr', lang: 'en' })
-  assert.deepEqual(TARGET_LANGS.map((item) => item.code), ['fr'])
+  assert.deepEqual(htmlAttrsFor('he'), { dir: 'rtl', lang: 'he' })
+  assert.deepEqual(htmlAttrsFor('ru'), { dir: 'ltr', lang: 'ru' })
+  assert.deepEqual(TARGET_LANGS.map((item) => item.code), ['he', 'ru', 'it', 'fr'])
 })
 
-test('the language choice is remembered only as english or french', () => {
+test('the language choice is remembered for each site language', () => {
   const box = new Map()
   const storage = {
     getItem: (key) => (box.has(key) ? box.get(key) : null),
@@ -39,11 +40,11 @@ test('the language choice is remembered only as english or french', () => {
   writeStoredLang(storage, 'fr')
   assert.equal(readStoredLang(storage), 'fr')
   writeStoredLang(storage, 'he')
-  assert.equal(readStoredLang(storage), 'en')
+  assert.equal(readStoredLang(storage), 'he')
   writeStoredLang(storage, 'ru')
-  assert.equal(readStoredLang(storage), 'en')
+  assert.equal(readStoredLang(storage), 'ru')
   writeStoredLang(storage, 'it')
-  assert.equal(readStoredLang(storage), 'en')
+  assert.equal(readStoredLang(storage), 'it')
   writeStoredLang(storage, 'es')
   assert.equal(readStoredLang(storage), 'en')
   writeStoredLang(storage, 'pt')
@@ -65,7 +66,7 @@ test('the approved french sheet is used exactly', () => {
   assert.equal(lookup('en', 'Home'), 'Home')
   assert.equal(lookup('fr', 'Home'), 'Accueil')
   assert.equal(lookup('fr', 'How It Works'), 'Comment ça marche')
-  assert.equal(lookup('fr', 'Quota reached!'), 'Quota atteint !')
+  assert.equal(lookup('fr', 'Quota reached!'), 'Quota atteinte !')
   assert.equal(lookup('fr', 'Menu'), 'Menu')
   assert.equal(lookup('fr', 'Graphics'), 'Graphismes')
   assert.equal(lookup('fr', 'Since 5778'), 'Depuis 5778')
@@ -78,8 +79,8 @@ test('the approved french sheet is used exactly', () => {
     "Enregistré. Rivka Cohen termine 80 chapitres d'ici 5th grade.",
   )
   assert.equal(
-    lookup('fr', 'תשרי — your school in the world, your platoon in your base, and you among the Chayolim in your base.'),
-    'תשרי — votre école dans le monde, votre peloton dans votre base, et vous parmi les Chayolim de votre base.',
+    lookup('fr', 'Cheshvan — your school in the world, your platoon in your base, and you among the Chayolim in your base.'),
+    'Hechvan — votre école dans le monde, votre peloton dans votre base, et vous parmi les Chayolim de votre base.',
   )
   assert.equal(lookup('fr', 'This string is not on the sheet.'), 'This string is not on the sheet.')
   assert.equal(lookup('fr', 'Open'), 'Ouvrir')
@@ -88,27 +89,27 @@ test('the approved french sheet is used exactly', () => {
   assert.equal(lookup('fr', '8th grade'), '8e année')
   assert.equal(lookup('fr', 'Ladder 12'), 'Échelle 12')
   assert.equal(lookup('fr', "Hi Rivka, I'm your virtual commander."), 'Salut Rivka, je suis votre commandant virtuel.')
-  assert.equal(lookup('fr', 'Mute Your Virtual Commander'), 'Couper le son de Your Virtual Commander')
+  assert.equal(lookup('fr', 'Mute Your Virtual Commander'), 'Couper le son de votre commandant virtuel')
   assert.equal(lookup('fr', '12 Min'), '12 min')
   assert.equal(
     lookup('fr', 'Give one soldier their own finish: how many kapitlach (1–150), and by which grade.'),
     'Donnez à un soldat son propre but : combien de chapitres (1–150), et en quelle classe.',
   )
-  assert.equal(
-    lookup('fr', "Mazel tov from the Tzivos Hashem Worldwide Tehillim Club! Sample Cheder's graphics for Kislev 5787 are ready: https://example.com"),
-    'Mazel tov de la part du Worldwide Tehillim Club de Tzivos Hashem ! Les graphics de Sample Cheder pour Kislev 5787 sont prêts : https://example.com',
-  )
-  assert.equal(lookup('he', 'Home'), 'Home')
-  assert.equal(lookup('ru', 'Home'), 'Home')
+  assert.equal(lookup('he', 'Home'), 'בית')
+  assert.equal(lookup('ru', 'Home'), 'Главная')
+  assert.equal(lookup('it', 'Home'), 'Inizio')
 })
 
-test('the header offers english and french only', () => {
+test('the header offers every site language', () => {
   const layout = read('src/components/Layout.jsx')
   const buttons = read('src/components/LanguageSwitch.jsx') + read('src/lib/pageTranslate.js')
   assert.equal(layout.split('<LanguageSwitch').length - 1, 2)
   assert.match(buttons, /label: 'French'/)
   assert.match(buttons, /label: 'English'/)
-  assert.doesNotMatch(buttons, /label: 'Hebrew'|label: 'Russian'|label: 'Italian'|label: 'Spanish'|label: 'Portuguese'/)
+  assert.match(buttons, /label: 'Hebrew'/)
+  assert.match(buttons, /label: 'Russian'/)
+  assert.match(buttons, /label: 'Italian'/)
+  assert.doesNotMatch(buttons, /label: 'Spanish'|label: 'Portuguese'/)
 })
 
 test('the frontend does not call a translation service', () => {

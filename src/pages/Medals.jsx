@@ -6,7 +6,7 @@ import { getKidProgress } from '@/services/api.js'
 import { useLiveData } from '@/lib/useLiveData.js'
 import { MEDALS, MEDAL_THRESHOLDS, legibleInk as legible } from '@/lib/medals.js'
 import MedalCoin from '@/components/MedalCoin.jsx'
-import { MONTH_HEB } from '@/data/ladders.js'
+import { useMonthLabel } from '@/lib/monthLabel.js'
 import { fmt } from '@/lib/format.js'
 import { asset } from '@/lib/asset.js'
 
@@ -113,6 +113,7 @@ function Level({ medal, index, missionsTotal, date }) {
 }
 
 export default function Medals() {
+  const labels = useMonthLabel()
   const { kid } = useAuth()
   const { data: progress } = useLiveData(() => (kid ? getKidProgress(kid.id) : Promise.resolve(null)), [kid])
   if (!kid) return <Navigate to="/login" replace />
@@ -160,7 +161,7 @@ export default function Medals() {
             </div>
             <p className="mt-3 text-center text-sm font-semibold text-navy">
               {medal.next ? (
-                <><span className="text-green">{medal.missionsToNext}</span> Mission{medal.missionsToNext === 1 ? '' : 's'} To <span style={{ color: legible(medal.next.color) }}>{medal.next.name}</span>! <span className="font-normal text-muted">Don’t miss Shabbos Mevorchim <span className="font-heb">{MONTH_HEB[progress.current?.month] ?? progress.current?.month}</span>.</span></>
+                <><span className="text-green">{medal.missionsToNext}</span> Mission{medal.missionsToNext === 1 ? '' : 's'} To <span style={{ color: legible(medal.next.color) }}>{medal.next.name}</span>! <span className="font-normal text-muted">Don’t miss Shabbos Mevorchim <span className={labels.className}>{labels.label(progress.current?.month)}</span>.</span></>
               ) : (
                 <>Every medal earned — amazing! <CrownIcon className="inline-block h-4 w-auto align-text-bottom" /></>
               )}

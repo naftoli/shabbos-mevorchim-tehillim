@@ -19,7 +19,9 @@ import { Button, Card, SchoolLogo, Input } from '@/components/ui.jsx'
 import QuotaBars from '@/components/QuotaBars.jsx'
 import { IconImg, QuotaReached, RaceToggle, StarMark, Pending } from '@/components/campaignBits.jsx'
 import { PerfectPlatoonLogo, TopBaseBadge } from '@/components/brandMarks.jsx'
-import { MONTH_HEB } from '@/data/ladders.js'
+import { useMonthLabel } from '@/lib/monthLabel.js'
+import { useLanguage } from '@/context/LanguageContext.jsx'
+import { dedicationForLang } from '@/lib/dedicationText.js'
 import { schoolCampaignPath } from '@/lib/useCampaignClock.js'
 import { CAMPAIGN_MARK, MONTH_CHOOSER } from '@/lib/decisions.js'
 import { baseRanks, compareBasesInAction } from '@/lib/baseRank.js'
@@ -151,6 +153,7 @@ function SchoolCard({ s, color, rank, period }) {
 // Months, with each data-backed holiday (from the campaign's holidayMonths)
 // slotted in right after Tishrei — the occasion it follows on the calendar.
 function RunningTotalCard({ label, emoji, value, loading, open, onToggle, rows, rowName, rowsLoading }) {
+  const month = useMonthLabel()
   return (
     <Card className="relative overflow-hidden p-5 sm:p-6">
       <span aria-hidden="true" className="pointer-events-none absolute -right-3 -bottom-4 select-none text-[86px] leading-none opacity-[0.07]">{emoji}</span>
@@ -175,7 +178,7 @@ function RunningTotalCard({ label, emoji, value, loading, open, onToggle, rows, 
             <li className="text-sm text-muted">Getting the breakdown…</li>
           ) : rows?.length ? rows.map((row) => (
             <li key={rowName(row)} className="flex items-baseline justify-between gap-3 text-sm">
-              <span className={`font-semibold text-navy ${row.month ? 'font-heb text-base' : 'font-display'}`}>{rowName(row)}</span>
+              <span className={`font-semibold text-navy ${row.month ? `${month.className} text-base` : 'font-display'}`}>{row.month ? month.label(row.month) : rowName(row)}</span>
               <span className="text-right tabular-nums text-navy">
                 {fmt(row.kapitlach)} kapitlach · {fmt(row.minutes)} minutes
               </span>
@@ -214,6 +217,9 @@ export default function Home() {
   const { data: schoolsData, loading: schoolsLoading } = useLiveData(() => getSchools(period), [period?.year, period?.month])
   const { data: platoonsData, loading: platoonsLoading } = useLiveData(() => getPerfectPlatoons(period), [period?.year, period?.month, monthLabel])
   const { data: dedication } = useLiveData(() => getArmyDedication(period), [period?.year, period?.month])
+  const month = useMonthLabel()
+  const { lang } = useLanguage()
+  const dedicationText = dedicationForLang(dedication, lang)
   const [query, setQuery] = useState('')
 
   const schools = schoolsData ?? []
@@ -292,13 +298,13 @@ export default function Home() {
               {/* Year picker removed for now — restore the <select> here once multi-year selection works. */}
               <div className={MONTH_CHOOSER === 'scroll' ? 'flex gap-1 overflow-x-auto' : 'flex flex-wrap gap-1'}>
                 {chipsFor(calendar?.months || [], calendar?.holidayMonths || []).map((m) => (
-                  <button key={m} type="button" onClick={() => setPickedMonth(m)} className={`min-h-11 rounded-xl px-3 py-1.5 font-heb text-lg sm:min-h-0 sm:px-2.5 sm:py-1 ${m === monthLabel ? 'text-white' : 'bg-track text-navy'}`} style={m === monthLabel ? { background: 'var(--grad-cta-green)' } : undefined}>
-                    {MONTH_HEB[m] || m}
+                  <button key={m} type="button" onClick={() => setPickedMonth(m)} className={`min-h-11 rounded-xl px-3 py-1.5 text-lg sm:min-h-0 sm:px-2.5 sm:py-1 ${month.className} ${m === monthLabel ? 'text-white' : 'bg-track text-navy'}`} style={m === monthLabel ? { background: 'var(--grad-cta-green)' } : undefined}>
+                    {month.label(m)}
                   </button>
                 ))}
               </div>
               <Eyebrow icon={asset(CAMPAIGN_ICON)} iconClass="h-6 sm:h-7" className="mt-3">
-                Army Report: <span className="font-heb">{MONTH_HEB[monthLabel] || monthLabel}</span> this year
+                Army Report: <span className={month.className}>{month.label(monthLabel)}</span> this year
               </Eyebrow>
             </div>
             {stats?.pct >= 100 ? <QuotaReached /> : null}
@@ -337,7 +343,7 @@ export default function Home() {
             onToggle={() => setOpenTotal((current) => (current === 'year' ? null : 'year'))}
             rows={breakdown?.months}
             rowsLoading={breakdownLoading}
-            rowName={(row) => MONTH_HEB[row.month] || row.month}
+            rowName={(row) => row.month}
           />
           <RunningTotalCard
             label="Since 5778"
@@ -375,7 +381,7 @@ export default function Home() {
               <div className="flex min-w-0 items-center gap-3">
                 <PerfectPlatoonLogo className="h-12 w-auto sm:h-16" />
                 <h2 className="min-w-0 font-display text-[24px] font-bold italic leading-tight text-navy sm:text-[30px]">
-                  Perfect Platoons · <span className="font-heb">{MONTH_HEB[monthLabel]}</span>
+                  Perfect Platoons · <span className={month.className}>{month.label(monthLabel)}</span>
                 </h2>
               </div>
               <span className="inline-flex items-center gap-1 rounded-full bg-green/15 px-3 py-1 font-cond text-sm font-bold uppercase tracking-wide text-green"><StarMark className="h-4 w-4" /> {fmt(platoons.length)} this month</span>
@@ -440,11 +446,11 @@ export default function Home() {
         </section>
       ) : null}
 
-      {dedication?.text ? (
+      {dedicationText ? (
         <section className="mx-auto max-w-[1400px] px-4 pt-8 sm:px-6 lg:px-10">
           <Card className="border-l-4 border-gold p-5 sm:p-6">
-            <p className="sh">Dedication · <span className="font-heb">{MONTH_HEB[dedication.month] || MONTH_HEB[monthLabel]}</span> this year</p>
-            <p className="mt-1 font-display text-lg italic text-navy">{dedication.text}</p>
+            <p className="sh">Dedication · <span className={month.className}>{month.label(dedication.month) || month.label(monthLabel)}</span> this year</p>
+            <p className="mt-1 font-display text-lg italic text-navy" data-no-translate>{dedicationText}</p>
           </Card>
         </section>
       ) : null}
