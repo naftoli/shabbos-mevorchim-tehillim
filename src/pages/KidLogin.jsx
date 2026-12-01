@@ -55,6 +55,10 @@ export default function KidLogin() {
     // greeting is spoken a moment later, when the dashboard is up.
     armVoice()
     setError('')
+    if (!serial.trim()) {
+      setError('Enter your serial number')
+      return
+    }
     const iso = toISO(dob)
     if (!iso) {
       setError('Enter your date of birth as MM/DD/YYYY.')
