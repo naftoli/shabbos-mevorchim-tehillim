@@ -114,6 +114,7 @@ expect(strpos($doneSql, 'date_tasks_mission_marks') === false, 'said query does 
 expect(strpos($quotaSql, 'dt.quantity') !== false, 'quota is the kapitlach task quantity');
 expect(strpos($doneSql, 'date_tasks_marks') !== false && strpos($doneSql, 'done_qty') !== false, 'said is live done_qty');
 expect(strpos($quotaSql, 'user_track_history') !== false, 'quota uses the ladder the soldier was on that month');
+expect(strpos($quotaSql, 'ORDER BY h0.changed_at, h0.id LIMIT 1), ut.track_id)') !== false, 'a month before the soldier\'s history starts uses their earliest history row, not the current ladder');
 expect(strpos($quotaSql, 'u.first') === false && strpos($quotaSql, 'u.last') === false, 'quota query selects no student name');
 expect(strpos($doneSql, 'u.first') === false && strpos($doneSql, 'u.last') === false, 'said query selects no student name');
 

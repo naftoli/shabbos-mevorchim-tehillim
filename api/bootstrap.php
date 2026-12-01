@@ -727,24 +727,37 @@ function wwtcAsOfBoundary(int $jd): string
 /**
  * The soldier's Tehillim track_id in effect for the Shabbos-Mevorchim $jd, from
  * user_track_history (the latest change made before that month's own Shabbos
- * Mevorchim). Falls back to $fallbackTrack (their current user_tracks.track_id) when
- * there is no history before that point — a month before the history was seeded
- * (forward-only). See tehillim_user_track_history.sql.
+ * Mevorchim). A month before the soldier's history starts (e.g. before the
+ * 2026-11-06 baseline seed) uses their EARLIEST history row — the baseline, or the
+ * ladder they enrolled on — so a later ladder switch never reprices those months.
+ * Only a soldier with no history at all falls back to $fallbackTrack (their current
+ * user_tracks.track_id). Same rule as the SQL as-of clauses below and
+ * class.shabbosMevorchim.php. See tehillim_user_track_history.sql.
  */
 function wwtcTrackAsOf(int $userId, int $jd, int $fallbackTrack): int
 {
     $boundary = wwtcAsOfBoundary($jd);
     global $MASHPIA_DB;
     static $stmt = null;
+    static $earliest = null;
     if ($stmt === null) {
         $stmt = $MASHPIA_DB->prepare(
             'SELECT track_id FROM user_track_history
               WHERE user_id = :uid AND changed_at < :boundary
               ORDER BY changed_at DESC, id DESC LIMIT 1'
         );
+        $earliest = $MASHPIA_DB->prepare(
+            'SELECT track_id FROM user_track_history
+              WHERE user_id = :uid
+              ORDER BY changed_at, id LIMIT 1'
+        );
     }
     $stmt->execute([':uid' => $userId, ':boundary' => $boundary]);
     $track = $stmt->fetchColumn();
+    if ($track === false) {
+        $earliest->execute([':uid' => $userId]);
+        $track = $earliest->fetchColumn();
+    }
     return $track === false ? $fallbackTrack : (int) $track;
 }
 
@@ -1008,7 +1021,10 @@ function wwtcHolidayBoard(array $doneJds, int $quotaJd, ?int $year = null, ?stri
                     AND m.school_type_id = u.school_type_id
                     AND m.track_id = COALESCE((SELECT h.track_id FROM user_track_history h
                           WHERE h.user_id = ut.user_id AND h.changed_at < :boundary
-                          ORDER BY h.changed_at DESC, h.id DESC LIMIT 1), ut.track_id)
+                          ORDER BY h.changed_at DESC, h.id DESC LIMIT 1),
+                          (SELECT h0.track_id FROM user_track_history h0
+                          WHERE h0.user_id = ut.user_id
+                          ORDER BY h0.changed_at, h0.id LIMIT 1), ut.track_id)
                     AND m.level = ut.level AND m.lang_id = u.lang_id
                JOIN date_tasks dt ON dt.date_tasks_mission_id = m.date_tasks_mission_id
                     AND dt.grid_id IN (' . $kap . ', ' . $min . ')
