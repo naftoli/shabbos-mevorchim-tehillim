@@ -42,8 +42,12 @@ function wwtcKidMonths(array $kid): array
     // Quota for grid $grid on Shabbos-Mevorchim $d, priced on the ladder the soldier
     // was on THEN (wwtcTrackAsOf), not their current ladder — so an earlier month
     // doesn't move when they change ladders. Level stays live.
-    $qFor = function (int $grid, int $d) use ($quotaStmt, $kid): int {
-        $track = wwtcTrackAsOf((int) $kid['user_id'], $d, (int) $kid['track_id']);
+    // $asOf is the reporting Shabbos when it differs from $d (a school with its own
+    // start month prices on the sheet month's date $d, but the ladder is the one in
+    // effect on the reporting Shabbos — the same rule as the school view and Perfect
+    // Platoons, wwtcSchoolSheetQuantities / wwtcApplySchoolYearToPlatoonSoldiers).
+    $qFor = function (int $grid, int $d, ?int $asOf = null) use ($quotaStmt, $kid): int {
+        $track = wwtcTrackAsOf((int) $kid['user_id'], $asOf ?? $d, (int) $kid['track_id']);
         $quotaStmt->execute([
             ':grid' => $grid, ':d' => $d, ':st' => (int) $kid['school_type_id'],
             ':track' => $track, ':lvl' => (int) $kid['level'], ':lang' => (int) $kid['lang_id'],
@@ -78,14 +82,14 @@ function wwtcKidMonths(array $kid): array
     $byDate = [];
     foreach ($monthRows as $m) {
         $d = (int) $m['jd'];
-        $q = $qFor($kapitel, (int) ($m['quotaJd'] ?? $d));
+        $q = $qFor($kapitel, (int) ($m['quotaJd'] ?? $d), $d);
         [$said, $reported] = $dFor($kapitel, $d);
         [$saidMinutes] = $dFor($minutes, $d);
         $byDate[$d] = [
             'month' => $m['month'],
             'quota' => $q,
             'said' => $said,
-            'minutes' => $qFor($minutes, (int) ($m['quotaJd'] ?? $d)),
+            'minutes' => $qFor($minutes, (int) ($m['quotaJd'] ?? $d), $d),
             'saidMinutes' => $saidMinutes,
             'met' => $reported && $q > 0 && $said >= $q,
             'reported' => $reported,

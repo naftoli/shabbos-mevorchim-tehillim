@@ -22,8 +22,11 @@ if (!defined('WWTC_SUBJECT_ID')) {
  *  - $forceDelete (value cleared to 0): drop the mission mark outright.
  *  - otherwise: add it when value reaches quota and it is missing; remove it when
  *    value falls below quota and it is present.
+ * $missionQuota replaces the task's own quantity as that quota — a school with its
+ * own start month earns the mission on its sheet month's quota
+ * (wwtcSoldierSheetQuota). Null keeps the task quantity.
  */
-function wwtcReconcileMissionMark(PDO $db, int $userId, int $date, int $taskId, int $val, bool $forceDelete): void
+function wwtcReconcileMissionMark(PDO $db, int $userId, int $date, int $taskId, int $val, bool $forceDelete, ?int $missionQuota = null): void
 {
     $stmt = $db->prepare(
         'SELECT dtmm.date_tasks_mission_id, dtmm.mission_name, dt.quantity
@@ -37,7 +40,7 @@ function wwtcReconcileMissionMark(PDO $db, int $userId, int $date, int $taskId, 
         return;
     }
     $missionId = (int) $m['date_tasks_mission_id'];
-    $quota = (int) $m['quantity'];
+    $quota = $missionQuota ?? (int) $m['quantity'];
 
     if ($forceDelete) {
         $db->prepare('DELETE FROM date_tasks_mission_marks WHERE user_id = :uid AND date_tasks_mission_id = :mid')
@@ -69,7 +72,7 @@ function wwtcReconcileMissionMark(PDO $db, int $userId, int $date, int $taskId, 
  * one new mark, keeping the kapitelach mission mark in sync. Runs inside the
  * caller's transaction.
  */
-function wwtcApplyMark(PDO $db, int $userId, int $date, array $task, int $val, bool $isKapitlach): void
+function wwtcApplyMark(PDO $db, int $userId, int $date, array $task, int $val, bool $isKapitlach, ?int $missionQuota = null): void
 {
     $gridId = (int) $task['grid_id'];
 
@@ -103,6 +106,6 @@ function wwtcApplyMark(PDO $db, int $userId, int $date, array $task, int $val, b
         // Reconcile this grid's mission mark against the new value; clearing to 0
         // force-deletes it. A mark left on a ladder the soldier moved off is cleaned
         // up by the reconcile cron (reconcile_tehillim_missions.php).
-        wwtcReconcileMissionMark($db, $userId, $date, (int) $task['date_task_id'], $val, $val === 0);
+        wwtcReconcileMissionMark($db, $userId, $date, (int) $task['date_task_id'], $val, $val === 0, $missionQuota);
     }
 }
