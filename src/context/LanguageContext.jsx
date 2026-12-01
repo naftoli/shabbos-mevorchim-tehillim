@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  TARGET_LANGS,
   applyLocale,
   htmlAttrsFor,
   readStoredLang,
@@ -8,7 +9,10 @@ import {
 } from '@/lib/pageTranslate.js'
 
 // The language of the visible page. English is the site language.
-// French comes from the static locale. The choice is remembered in this browser.
+// Hebrew, Russian, Italian, and French come from the static locales.
+// The choice is remembered in this browser.
+
+const TARGET_CODES = new Set(TARGET_LANGS.map((item) => item.code))
 
 const LanguageContext = createContext(null)
 
@@ -27,7 +31,7 @@ export function LanguageProvider({ children }) {
   const gen = useRef(0)
 
   const choose = useCallback((next) => {
-    setLang(next === 'fr' ? 'fr' : 'en')
+    setLang(TARGET_CODES.has(next) ? next : 'en')
   }, [])
 
   useEffect(() => {
@@ -35,6 +39,9 @@ export function LanguageProvider({ children }) {
     let timer
     applyAttrs(lang)
     writeStoredLang(storage(), lang)
+    // Clear the previous language before painting the next one.
+    restorePage()
+    applyAttrs(lang)
 
     const run = () => {
       if (mine !== gen.current) return

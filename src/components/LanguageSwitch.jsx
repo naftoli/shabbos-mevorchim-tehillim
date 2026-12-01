@@ -1,5 +1,4 @@
 import { TARGET_LANGS } from '@/lib/pageTranslate.js'
-import { lookup } from '@/lib/i18n.js'
 import { useLanguage } from '@/context/LanguageContext.jsx'
 
 const CHOICES = [{ code: 'en', label: 'English' }, ...TARGET_LANGS]
@@ -15,7 +14,7 @@ function itemClass(on) {
 export default function LanguageSwitch() {
   const { lang, choose } = useLanguage()
   return (
-    <div role="group" aria-label={lang === 'fr' ? 'Langue' : 'Language'} data-no-translate dir="ltr" className="flex flex-wrap items-center gap-1">
+    <div role="group" aria-label="Language" data-no-translate dir="ltr" className="flex flex-wrap items-center gap-1">
       {CHOICES.map((item) => (
         <button
           key={item.code}
@@ -24,7 +23,7 @@ export default function LanguageSwitch() {
           onClick={() => choose(item.code)}
           className={itemClass(lang === item.code)}
         >
-          {item.code === 'fr' && lang === 'fr' ? lookup('fr', 'French') : item.label}
+          {item.label}
         </button>
       ))}
     </div>

@@ -26,7 +26,13 @@ function readDemoFlag() {
     try { sessionStorage.setItem('wwtc.demo', on ? '1' : '0') } catch { /* private mode */ }
     return on
   }
-  try { return sessionStorage.getItem('wwtc.demo') === '1' } catch { return false }
+  try {
+    const value = sessionStorage.getItem('wwtc.demo')
+    if (value !== null) return value === '1'
+  } catch { /* private mode */ }
+  // The Netlify demo has no Mashpia API. It stays on the anonymized roster
+  // unless the link explicitly asks for live (?demo=0).
+  return /\.netlify\.app$/.test(window.location.hostname)
 }
 
 export const IS_DEMO = readDemoFlag()
