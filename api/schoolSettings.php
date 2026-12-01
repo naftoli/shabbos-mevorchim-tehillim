@@ -265,7 +265,10 @@ function wwtcSchoolTaskQuantities(int $schoolId, int $taskJd, string $boundary):
                     AND m.level = ut.level AND m.lang_id = u.lang_id
                     AND m.track_id = COALESCE((SELECT h.track_id FROM user_track_history h
                           WHERE h.user_id = ut.user_id AND h.changed_at < :boundary
-                          ORDER BY h.changed_at DESC, h.id DESC LIMIT 1), ut.track_id)
+                          ORDER BY h.changed_at DESC, h.id DESC LIMIT 1),
+                          (SELECT h0.track_id FROM user_track_history h0
+                          WHERE h0.user_id = ut.user_id
+                          ORDER BY h0.changed_at, h0.id LIMIT 1), ut.track_id)
                JOIN date_tasks dt ON dt.date_tasks_mission_id = m.date_tasks_mission_id
                     AND dt.grid_id IN (' . (int) WWTC_GRID_KAPITELACH . ', ' . (int) WWTC_GRID_MINUTES . ')
               WHERE u.school_id = :sid AND u.user_registered > 0
