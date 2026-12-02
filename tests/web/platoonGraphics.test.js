@@ -394,6 +394,77 @@ test('the public share line clears when the share finishes, is cancelled, or fai
   assert.match(admin, /Could not share\. Use Download or copy the link\./)
 })
 
+test('admin Share Graphics notes clear after a few seconds, and a month change wins', () => {
+  assert.ok(graphics.ADMIN_SHARE_NOTE_MS >= 2000 && graphics.ADMIN_SHARE_NOTE_MS <= 6000)
+
+  const started = noteBox()
+  let finishDownload = null
+  const cancelDownload = graphics.holdAdminShareNote({
+    setNote: started.setNote,
+    message: 'Download started.',
+    schedule: (fn, ms) => {
+      assert.equal(ms, graphics.ADMIN_SHARE_NOTE_MS)
+      finishDownload = fn
+      return 1
+    },
+    cancel: () => { finishDownload = null },
+  })
+  assert.equal(started.note, 'Download started.')
+  finishDownload()
+  assert.equal(started.note, '')
+  cancelDownload()
+  assert.equal(finishDownload, null)
+
+  const copied = noteBox()
+  let finishCopy = null
+  let copyStillCurrent = true
+  graphics.holdAdminShareNote({
+    setNote: copied.setNote,
+    message: 'Link copied.',
+    isCurrent: () => copyStillCurrent,
+    schedule: (fn, ms) => {
+      assert.equal(ms, graphics.ADMIN_SHARE_NOTE_MS)
+      finishCopy = fn
+      return 2
+    },
+  })
+  assert.equal(copied.note, 'Link copied.')
+  copyStillCurrent = false
+  finishCopy()
+  assert.equal(copied.note, 'Link copied.')
+
+  const replaced = noteBox()
+  let finishReplaced = null
+  graphics.holdAdminShareNote({
+    setNote: replaced.setNote,
+    message: 'Link copied.',
+    schedule: (fn) => { finishReplaced = fn; return 3 },
+  })
+  replaced.setNote('Download started.')
+  finishReplaced()
+  assert.equal(replaced.note, 'Download started.')
+
+  const stale = noteBox()
+  stale.setNote('Download started.')
+  let scheduled = false
+  graphics.holdAdminShareNote({
+    setNote: stale.setNote,
+    message: 'Link copied.',
+    isCurrent: () => false,
+    schedule: () => { scheduled = true; return 4 },
+  })
+  assert.equal(stale.note, 'Download started.')
+  assert.equal(scheduled, false)
+
+  const admin = readFileSync(new URL('../../src/pages/SchoolGraphicsShare.jsx', import.meta.url), 'utf8')
+  assert.match(admin, /holdAdminShareNote/)
+  assert.match(admin, /function clearShareNote\(/)
+  assert.match(admin, /writeParams\(next\) \{\s*clearShareNote\(\)/)
+  assert.match(admin, /Link copied\./)
+  assert.match(admin, /Download started\./)
+  assert.equal(admin.includes('runPublicGraphicShare'), false)
+})
+
 test('a school with no graphics this month says to pick a different month', async () => {
   const page = readFileSync(new URL('../../src/pages/PlatoonGraphics.jsx', import.meta.url), 'utf8')
   assert.match(page, /No Perfect Platoon graphics for this school this month\./)
