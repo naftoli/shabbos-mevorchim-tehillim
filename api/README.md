@@ -236,9 +236,14 @@ with `SpeechRecognition`, which needs no key.
 line from the SPA (`[[x'ESvn]]` and the rest). Ches (ח) and chaf (כ) are the
 phoneme `x`, the guttural in "loch", not a k and not "tch". The browser's
 `speechSynthesis` voice cannot say that sound, so the page plays this WAV.
-The API host needs the `espeak-ng` binary (`WWTC_ESPEAK` overrides the path).
-If `/speak` is down, the page falls back to `speechSynthesis`, which will not
-pronounce ches correctly.
+The API host needs the `espeak-ng` program installed, and PHP must be allowed
+to start it (`proc_open` not listed in `disable_functions`). `WWTC_ESPEAK` is
+an optional full path when the program is not on the PATH (for example
+`/usr/bin/espeak-ng`). This route does not use an API key. mashpia.com runs
+PHP 7.2, so the command is an escaped string: an argument array makes
+`proc_open` throw, and the API reports that as HTTP 500. A missing program
+returns 503. If `/speak` is down, the page still shows the greeting as text
+and falls back to `speechSynthesis`, which will not pronounce ches correctly.
 
 Setup: set **`WWTC_AI_KEY`** (an Anthropic API key) in
 `mashpia.com/includes/globals.php` (gitignored) or the environment — the key is
