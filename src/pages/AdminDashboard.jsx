@@ -425,7 +425,7 @@ function LadderScopeEditor({ schoolId, settings, onSaved }) {
               const open = openClass === key
               return (
                 <li key={key} className="border-t border-line first:border-t-0">
-                  <div className="flex flex-wrap items-center gap-3 bg-track/40 px-3 py-2 text-sm">
+                  <div className="flex flex-wrap items-center gap-3 bg-track/40 px-3 py-3.5 text-sm">
                     <button
                       type="button"
                       className="min-h-11 min-w-0 flex-1 text-left font-semibold text-navy sm:min-h-0"
@@ -471,7 +471,7 @@ function LadderScopeEditor({ schoolId, settings, onSaved }) {
         )}
       </div>
 
-      <Button variant="navy" className="mt-3" onClick={save} disabled={busy || same}>{busy ? 'Saving…' : 'Save ladders'}</Button>
+      <Button variant="navy" className="mt-4 min-h-12 px-8" onClick={save} disabled={busy || same}>{busy ? 'Saving…' : 'Save ladders'}</Button>
       {note ? <p className="mt-3 text-sm font-semibold text-navy">{note}</p> : null}
     </>
   )
@@ -695,9 +695,9 @@ function FlagQueue({ schoolId, all, actorName }) {
                   <div><dt className="text-xs uppercase text-muted">Threshold</dt><dd className="text-navy">above {thresholdLabel(row)}</dd></div>
                   <div className="col-span-2"><dt className="text-xs uppercase text-muted">Date</dt><dd className="text-navy">{formatFlagWhen(row.createdAt)}</dd></div>
                 </dl>
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  <Button type="button" variant="navy" className="min-h-11" disabled={busy != null} onClick={() => decide(row.id, 'accept')}>{busy === `${row.id}:accept` ? 'Saving…' : 'Accept'}</Button>
-                  <Button type="button" variant="outline" className="min-h-11" disabled={busy != null} onClick={() => decide(row.id, 'remove')}>{busy === `${row.id}:remove` ? 'Saving…' : 'Remove'}</Button>
+                <div className="mt-4 grid grid-cols-2 gap-4 px-0.5">
+                  <Button type="button" variant="navy" className="min-h-11 px-4" disabled={busy != null} onClick={() => decide(row.id, 'accept')}>{busy === `${row.id}:accept` ? 'Saving…' : 'Accept'}</Button>
+                  <Button type="button" variant="outline" className="min-h-11 px-4" disabled={busy != null} onClick={() => decide(row.id, 'remove')}>{busy === `${row.id}:remove` ? 'Saving…' : 'Remove'}</Button>
                 </div>
               </li>
             ))}
@@ -724,10 +724,10 @@ function FlagQueue({ schoolId, all, actorName }) {
                     <td className="px-3 py-3">{amountLabel(row)}</td>
                     <td className="px-3 py-3">above {thresholdLabel(row)}</td>
                     <td className="px-3 py-3">{formatFlagWhen(row.createdAt)}</td>
-                    <td className="px-3 py-3">
-                      <div className="flex gap-2">
-                        <Button type="button" variant="navy" className="!px-3 !py-1 !text-sm" disabled={busy != null} onClick={() => decide(row.id, 'accept')}>Accept</Button>
-                        <Button type="button" variant="outline" className="!px-3 !py-1 !text-sm" disabled={busy != null} onClick={() => decide(row.id, 'remove')}>Remove</Button>
+                    <td className="px-4 py-4">
+                      <div className="flex items-center gap-4">
+                        <Button type="button" variant="navy" className="min-h-11 px-6" disabled={busy != null} onClick={() => decide(row.id, 'accept')}>Accept</Button>
+                        <Button type="button" variant="outline" className="min-h-11 px-6" disabled={busy != null} onClick={() => decide(row.id, 'remove')}>Remove</Button>
                       </div>
                     </td>
                   </tr>
