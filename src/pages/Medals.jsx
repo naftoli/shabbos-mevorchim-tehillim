@@ -1,6 +1,6 @@
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext.jsx'
-import { Card, CrownIcon } from '@/components/ui.jsx'
+import { Button, Card, CrownIcon } from '@/components/ui.jsx'
 import { PageHero } from './_page.jsx'
 import { getKidProgress } from '@/services/api.js'
 import { useLiveData } from '@/lib/useLiveData.js'
@@ -112,15 +112,27 @@ function Level({ medal, index, missionsTotal, date }) {
   )
 }
 
+function BackToMyTehillim() {
+  const { search } = useLocation()
+  return (
+    <div className="mx-auto max-w-[1400px] px-4 pt-6 sm:px-6 lg:px-10">
+      <Button variant="outline" to={{ pathname: '/me', search }}>Back to My Tehillim</Button>
+    </div>
+  )
+}
+
 export default function Medals() {
   const { kid } = useAuth()
   const { data: progress } = useLiveData(() => (kid ? getKidProgress(kid.id) : Promise.resolve(null)), [kid])
   if (!kid) return <Navigate to="/login" replace />
   if (!progress) {
     return (
-      <PageHero eyebrow="My Medals · this year" title="Medal Board">
-        One moment while your medals come up.
-      </PageHero>
+      <>
+        <BackToMyTehillim />
+        <PageHero eyebrow="My Medals · this year" title="Medal Board">
+          One moment while your medals come up.
+        </PageHero>
+      </>
     )
   }
 
@@ -131,6 +143,7 @@ export default function Medals() {
 
   return (
     <>
+      <BackToMyTehillim />
       <PageHero eyebrow="My Medals · this year" title="Medal Board">
         Earn one Shabbos Mevorchim Tehillim mission each month — by saying Tehillim on Shabbos Mevorchim.
       </PageHero>
