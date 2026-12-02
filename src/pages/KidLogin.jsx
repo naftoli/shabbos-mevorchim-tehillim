@@ -4,6 +4,7 @@ import { useAuth } from '@/context/AuthContext.jsx'
 import { Band, Button, Card, Field, Input } from '@/components/ui.jsx'
 import { IS_DEMO } from '@/lib/liveMode.js'
 import { armVoice } from '@/lib/speech.js'
+import { VIRTUAL_COMMANDER_ENABLED } from '@/lib/virtualCommander.js'
 import {
   applySoldierLogin,
   eventTargetIsLoginField,
@@ -134,7 +135,8 @@ export default function KidLogin() {
     e.preventDefault()
     // Unlock speech and the mic on this click, before login awaits. The
     // greeting is spoken a moment later, when the dashboard is up.
-    armVoice()
+    // While the commander is off, skip the unlock so login does not start the voice.
+    if (VIRTUAL_COMMANDER_ENABLED) armVoice()
     const snapshot = entryRef.current
     const problem = soldierLoginError(snapshot.serial, snapshot.dob)
     if (problem) {

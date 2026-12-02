@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useSearchParams } from 'react-router-dom'
 import { Brand, Button } from './ui.jsx'
 import ChatBuddy from './ChatBuddy.jsx'
+import { VIRTUAL_COMMANDER_ENABLED } from '../lib/virtualCommander.js'
 import { asset } from '../lib/asset.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import LanguageSwitch from './LanguageSwitch.jsx'
@@ -114,7 +115,7 @@ export default function Layout({ children }) {
 
       <main className="flex-1">{children}</main>
 
-      <footer className={`mt-auto bg-[#1d2655] text-white/90 ${isKid ? 'max-sm:pb-24' : ''}`}>
+      <footer className={`mt-auto bg-[#1d2655] text-white/90 ${isKid && VIRTUAL_COMMANDER_ENABLED ? 'max-sm:pb-24' : ''}`}>
         <div className="mx-auto max-w-[1400px] px-4 pt-7 sm:px-6 lg:px-10">
           <div className="rounded-2xl bg-[#1d2655] px-6 py-5 ring-1 ring-white/15">
             <p className="flex flex-wrap items-center justify-center gap-x-2 text-center text-[14px] font-medium text-white">
@@ -135,8 +136,8 @@ export default function Layout({ children }) {
         </div>
       </footer>
 
-      {/* General 613 — shows only when a soldier is signed in. */}
-      <ChatBuddy />
+      {/* General 613 — mounted only while the virtual commander switch is on. */}
+      {VIRTUAL_COMMANDER_ENABLED ? <ChatBuddy /> : null}
     </div>
   )
 }
