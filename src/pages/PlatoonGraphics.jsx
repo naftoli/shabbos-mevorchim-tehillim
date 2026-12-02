@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { PageHero } from './_page.jsx'
 import { Button, Card, Input, SchoolLogo, Spinner } from '@/components/ui.jsx'
@@ -15,6 +15,7 @@ import {
   graphicDownloadName,
   shareOrDownload,
   downloadUrl,
+  runPublicGraphicDownload,
 } from '@/lib/platoonGraphics.js'
 
 export default function PlatoonGraphics() {
@@ -27,6 +28,7 @@ export default function PlatoonGraphics() {
   const { data, loading, error, reload } = useLiveData(() => getPublicPlatoonGraphics(period), [year, month])
   const [query, setQuery] = useState('')
   const [note, setNote] = useState('')
+  const downloadRun = useRef(0)
   const schools = data?.schools ?? []
   const placeholder = IS_DEMO || data?.renderer === 'placeholder'
   const q = query.trim().toLowerCase()
@@ -86,13 +88,17 @@ export default function PlatoonGraphics() {
   }
 
   async function onDownload(school, graphic) {
-    if (graphic.fileUrl) {
-      downloadUrl(graphic.fileUrl, graphicDownloadName({ ...graphic, month, year }))
-      setNote(`Downloading ${school.name}, ${graphic.classLabel || 'Top 10 School'}.`)
-      return
-    }
-    const ok = await downloadPoster({ school, graphic, month, year })
-    setNote(ok ? `Downloading ${school.name}.` : 'This graphic has not been posted yet.')
+    const run = ++downloadRun.current
+    await runPublicGraphicDownload({
+      school,
+      graphic,
+      month,
+      year,
+      setNote,
+      downloadFile: downloadUrl,
+      buildPoster: downloadPoster,
+      isCurrent: () => run === downloadRun.current,
+    })
   }
 
   return (

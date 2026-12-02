@@ -219,3 +219,39 @@ export function downloadUrl(url, filename) {
   link.click()
   link.remove()
 }
+
+/**
+ * Public Graphics search and school page. "Downloading …" is only the
+ * in-progress line. When this save finishes, or throws, that line is cleared.
+ * A poster that could not be built keeps the existing "not posted" line.
+ * isCurrent false means a newer download owns the note. A different line
+ * (the Share message) is left as it is.
+ */
+export async function runPublicGraphicDownload({
+  school,
+  graphic,
+  month,
+  year,
+  setNote,
+  downloadFile,
+  buildPoster,
+  isCurrent = () => true,
+}) {
+  const started = graphic?.fileUrl
+    ? `Downloading ${school.name}, ${graphic.classLabel || 'Top 10 School'}.`
+    : `Downloading ${school.name}.`
+  setNote(started)
+  let outcome = true
+  try {
+    if (graphic?.fileUrl) {
+      downloadFile(graphic.fileUrl, graphicDownloadName({ ...graphic, month, year }))
+    } else {
+      outcome = await buildPoster({ school, graphic, month, year })
+    }
+  } catch {
+    outcome = 'error'
+  }
+  if (!isCurrent()) return
+  const next = outcome === false ? 'This graphic has not been posted yet.' : ''
+  setNote((current) => (current === started ? next : current))
+}
