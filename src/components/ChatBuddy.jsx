@@ -8,6 +8,7 @@ import { nextShabbosMevorchim } from '@/lib/shabbosMevorchim.js'
 import { IS_DEMO } from '@/lib/liveMode.js'
 import { BOT_NAME, autoOpenFor, commanderBarText, commanderMessageText, ladderMenu, openingGreeting, peekText, quickRepliesFor, readSituation, scriptedTurn, stepLadder } from '@/lib/general613.js'
 import { canListen, canSpeak, releaseCallMic, speak, startRecognition, stopSpeaking, stripForSpeech } from '@/lib/speech.js'
+import { VIRTUAL_COMMANDER_ENABLED } from '@/lib/virtualCommander.js'
 import { answerSheet, ladderChangeReply, ladderConfirmedReply, ladderStepReply, looksLikeEcho, voiceCommand, wantsLadderChange } from '@/lib/kidAnswers.js'
 import { formatClassName } from '@/lib/formatClassName.js'
 import { OFF_TOPIC_REPLY, topicDecision, turnPlan } from '@/lib/topicGate.js'
@@ -496,6 +497,7 @@ export default function ChatBuddy() {
   // "Speaking…" waits until audio actually starts, and always clears when the
   // voice request fails, times out, or finishes. The written line stays up.
   const say = useCallback((text) => {
+    if (!VIRTUAL_COMMANDER_ENABLED) return Promise.resolve('unavailable')
     const gen = ++sayGen.current
     const willTalk = !mutedRef.current && !!stripForSpeech(text)
     if (text) lastSpokenRef.current = text
@@ -977,6 +979,7 @@ export default function ChatBuddy() {
   // ladder cards, a new month) may speak again. A script already heard this
   // month stays quiet.
   useEffect(() => {
+    if (!VIRTUAL_COMMANDER_ENABLED) return
     if (!kid) {
       bootGen.current += 1
       liveCallRef.current?.close()
@@ -1071,6 +1074,7 @@ export default function ChatBuddy() {
   }, [kid, greeting, say, scriptKey, socialLoading])
 
   useEffect(() => {
+    if (!VIRTUAL_COMMANDER_ENABLED) return
     const onGesture = () => {
       liveCallRef.current?.unlockAudio()
       if (engineRef.current === 'live') return
@@ -1104,6 +1108,7 @@ export default function ChatBuddy() {
   }, [])
 
   useEffect(() => {
+    if (!VIRTUAL_COMMANDER_ENABLED) return
     const onCue = (event) => {
       const text = event.detail?.text
       if (!text) return
@@ -1119,7 +1124,7 @@ export default function ChatBuddy() {
     return () => window.removeEventListener('wwtc-cue', onCue)
   }, [say])
 
-  if (!kid) return null
+  if (!VIRTUAL_COMMANDER_ENABLED || !kid) return null
   const peekLine = dueNow[0]?.text?.split('\n').find((line) => line.trim()) || (ctx ? peekText(ctx) : '')
   const peek = peekLine
   const shownGreeting = pinnedGreeting?.id === kid.id && pinnedGreeting.situation === 'pick'
