@@ -249,7 +249,8 @@ function asksAboutSomeoneElse(text) {
   }
   if (/\b\d{5,}\b/.test(t) && /\b(kid|user|soldier|serial|id)\b/.test(t)) return true
   if (/\bhow is (?!my\b|the\b)[a-z]+ doing\b/.test(t)) return true
-  if (/\b(?!my\b)[a-z]+s (quota|medal|streak|rank|ladder|serial|password)\b/.test(t)) return true
+  // "minutes quota" is this soldier's own minute quota, not another child's name.
+  if (/\b(?!my\b|minutes\b)[a-z]+s (quota|medal|streak|rank|ladder|serial|password)\b/.test(t)) return true
   return false
 }
 

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { defaultChatReply } from '../../src/lib/defaultChat.js'
 import { answerQuestion } from '../../src/lib/kidAnswers.js'
 import {
   CHOOSING_SCRIPT,
@@ -139,6 +140,20 @@ test('an unrelated question is turned back to the club', () => {
   const found = searchSite('tell me a joke about dogs', child)
   assert.equal(found.source, 'off-topic')
   assert.match(found.reply, /Tehillim Club/)
+})
+
+test('a serial number question stays refused', () => {
+  const asked = defaultChatReply('What is my serial number?', child)
+  assert.equal(asked.source, 'privacy')
+  assert.equal(asked.reply, PRIVACY_REPLY)
+  assert.equal(searchSite('what is my serial number', child).reply, PRIVACY_REPLY)
+  assert.equal(asked.reply.includes('99999'), false)
+})
+
+test('my minutes quota is not treated as another soldier', () => {
+  const found = searchSite('What is my minutes quota?', child)
+  assert.notEqual(found.reply, PRIVACY_REPLY)
+  assert.equal(found.source === 'privacy', false)
 })
 
 test('another child stays private', () => {

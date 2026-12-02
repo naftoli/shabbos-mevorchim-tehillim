@@ -176,10 +176,29 @@ function asksMyTehillimTraining(text) {
   if (known(t)) return true
   t = t.replace(/\s+please$/, '')
   if (known(t)) return true
-  t = t.replace(/^(?:what is|whats)\s+/, '')
-  if (aliases.has(t)) return true
+  t = t.replace(/^(?:show me|show|see|open|tell me about|what is|whats)\s+/, '')
+  if (known(t) || aliases.has(t)) return true
   t = t.replace(/^the\s+/, '')
   return aliases.has(t)
+}
+
+function asksOwnSchool(text) {
+  const t = norm(text)
+  if (/\b(rank|place|ahead|winning|ranked|ranking|leaderboard|quota)\b/.test(t)) return false
+  if (/^(what is a|whats a)\b/.test(t)) return false
+  if (/\b(my school|my base)\b/.test(t)) return true
+  if (/\b(?:what|which) (?:school|base) am i\b/.test(t)) return true
+  if (/\b(?:school|base) am i in\b/.test(t)) return true
+  return false
+}
+
+function ownSchoolReply(ctx) {
+  const school = String(ctx?.social?.schoolName || '').trim()
+  const cls = formatClassName(ctx?.social?.className || '').trim()
+  if (school && cls) return `Your school is ${school}. Your class is ${cls}.`
+  if (school) return `Your school is ${school}.`
+  if (cls) return `Your class is ${cls}.`
+  return ''
 }
 
 function trainingOnPage(ctx) {
@@ -253,6 +272,10 @@ export function answerQuestion(text, ctx) {
   const vars = varsFor(ctx, text)
   if (asksMyTehillimTraining(text)) {
     const reply = trainingSectionReply(ctx)
+    return reply ? { reply, shimmy: false } : null
+  }
+  if (asksOwnSchool(text)) {
+    const reply = ownSchoolReply(ctx)
     return reply ? { reply, shimmy: false } : null
   }
   let best = null
