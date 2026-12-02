@@ -3,11 +3,8 @@
 
 import { asset } from './asset.js'
 import layout from './graphicLayout.json'
-import { fitGraphicSize } from './graphicFit.js'
+import { DISPLAY_FONT as DISPLAY, ITALIC_FONT as ITALIC, graphicNameBox, packGraphicWords } from './graphicWords.js'
 import { downloadUrl, graphicDownloadName } from './platoonGraphics.js'
-
-const DISPLAY = '"Bebas Neue", Impact, sans-serif'
-const ITALIC = '"Montserrat ExtraBold Italic", Georgia, serif'
 
 function loadImage(src) {
   return new Promise((resolve) => {
@@ -23,48 +20,18 @@ function loadImage(src) {
 }
 
 function paintWords(ctx, box, text, { fontFamily, scaleX, upper, capFraction, color }) {
-  const side = ctx.canvas.width
-  const shown = upper ? String(text || '').toUpperCase() : String(text || '')
-  const words = shown.split(/\s+/).filter(Boolean)
-  if (!words.length) return
-  const maxWidth = box.w * side
-  const maxHeight = box.h * side
-  const capAt = (size) => {
-    ctx.font = `${size}px ${fontFamily}`
-    const metrics = ctx.measureText('H')
-    return (metrics.actualBoundingBoxAscent || 0) + (metrics.actualBoundingBoxDescent || 0) || size * 0.72
-  }
-  const probe = capAt(100)
-  const packed = fitGraphicSize({
-    words,
-    maxWidth,
-    maxHeight,
-    maxSize: probe > 0 ? (capFraction * side * 100) / probe : capFraction * side,
-    minSize: 8,
-    measure: (size, line) => {
-      ctx.font = `${size}px ${fontFamily}`
-      return ctx.measureText(line).width * scaleX
-    },
-    capHeight: capAt,
-    linePitch: (size) => capAt(size) * layout.linePitch,
-  })
-  if (!packed.lines.length) return
-  const cap = capAt(packed.size)
-  const step = cap * layout.linePitch
-  const block = (packed.lines.length - 1) * step + cap
-  let y = box.y * side + Math.max(0, (maxHeight - block) / 2) + cap
+  const packed = packGraphicWords(box, text, { fontFamily, scaleX, upper, capFraction }, ctx)
+  if (!packed) return
   ctx.fillStyle = color
   ctx.textAlign = 'center'
   ctx.textBaseline = 'alphabetic'
   ctx.font = `${packed.size}px ${fontFamily}`
-  const cx = (box.x + box.w / 2) * side
   for (const line of packed.lines) {
     ctx.save()
-    ctx.translate(cx, y)
+    ctx.translate(packed.cx, line.y)
     ctx.scale(scaleX, 1)
-    ctx.fillText(line, 0, 0)
+    ctx.fillText(line.text, 0, 0)
     ctx.restore()
-    y += step
   }
 }
 
@@ -98,12 +65,17 @@ export async function downloadPoster({ school, graphic, month, year }) {
     : asset('graphics/perfect-platoon-blank.jpg')
   const photo = await loadImage(background)
   if (photo) ctx.drawImage(photo, 0, 0, 1080, 1080)
+  const hasLogo = Boolean(school?.logo)
+  const schoolName = school?.name || ''
   if (top) {
-    paintWords(ctx, layout.top.name, school?.name || '', {
+    const nameOpts = {
       fontFamily: DISPLAY,
       scaleX: layout.displayScaleX,
       upper: true,
       capFraction: layout.top.cap,
+    }
+    paintWords(ctx, graphicNameBox('top10', schoolName, nameOpts, hasLogo, ctx), schoolName, {
+      ...nameOpts,
       color: layout.navy,
     })
   } else {
@@ -114,11 +86,14 @@ export async function downloadPoster({ school, graphic, month, year }) {
       capFraction: layout.platoon.classCap,
       color: layout.navy,
     })
-    paintWords(ctx, layout.platoon.name, school?.name || '', {
+    const nameOpts = {
       fontFamily: ITALIC,
       scaleX: layout.italicScaleX,
       upper: false,
       capFraction: layout.platoon.nameCap,
+    }
+    paintWords(ctx, graphicNameBox('platoon', schoolName, nameOpts, hasLogo, ctx), schoolName, {
+      ...nameOpts,
       color: layout.blue,
     })
   }

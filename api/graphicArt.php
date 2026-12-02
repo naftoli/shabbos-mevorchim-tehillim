@@ -164,6 +164,51 @@ function wwtcLoadGraphicImage(string $path)
     return $img ?: false;
 }
 
+/**
+ * Same choice as graphicNameBox in src/lib/graphicWords.js.
+ * A logo keeps the name in the box measured above it. With no logo, the Top 10
+ * name is the narrow column centered on the badge. A Perfect Platoon name that
+ * needs four or more lines in the short box uses that column too.
+ *
+ * @return array{x:float,y:float,w:float,h:float}
+ */
+function wwtcSchoolNameBox(array $layout, string $kind, string $text, bool $hasLogo): array
+{
+    $group = $kind === 'top10' ? $layout['top'] : $layout['platoon'];
+    $compact = $group['name'];
+    $column = $group['nameColumn'] ?? null;
+    if ($hasLogo || !is_array($column)) {
+        return $compact;
+    }
+    if ($kind === 'top10') {
+        return $column;
+    }
+    $shown = trim((string) preg_replace('/\s+/', ' ', $text));
+    if ($shown === '') {
+        return $compact;
+    }
+    $side = WWTC_PLATOON_GRAPHIC_PX;
+    $font = wwtcItalicFontPath();
+    $scaleX = (float) $layout['italicScaleX'];
+    $pitch = (float) ($layout['linePitch'] ?? 1.176);
+    $sample = wwtcFontInk($font, 100, 'H');
+    $capFraction = (float) $group['nameCap'];
+    $maxSize = $sample['h'] > 0 ? ($capFraction * $side * 100 / $sample['h']) : $capFraction * $side;
+    $fit = wwtcFitGraphicText(
+        explode(' ', $shown),
+        $compact['w'] * $side,
+        $compact['h'] * $side,
+        $maxSize,
+        $font,
+        $scaleX,
+        $pitch
+    );
+    if (count($fit['lines']) >= 4) {
+        return $column;
+    }
+    return $compact;
+}
+
 /** Draw words centered in a fraction box. Long lines shrink instead of overflowing. */
 function wwtcDrawGraphicText($canvas, array $box, string $text, string $font, array $rgb, float $scaleX, bool $upper, float $capFraction, float $pitch): void
 {
@@ -300,11 +345,13 @@ function wwtcRenderFinishedGraphic(array $job): string
     $display = wwtcDisplayFontPath();
     $italic = wwtcItalicFontPath();
     $logo = (string) ($job['logoPath'] ?? '');
+    $schoolName = (string) ($job['schoolName'] ?? '');
+    $nameBox = wwtcSchoolNameBox($layout, $kind, $schoolName, $logo !== '');
     if ($kind === 'top10') {
         wwtcDrawGraphicText(
             $canvas,
-            $layout['top']['name'],
-            (string) ($job['schoolName'] ?? ''),
+            $nameBox,
+            $schoolName,
             $display,
             $navy,
             (float) $layout['displayScaleX'],
@@ -327,8 +374,8 @@ function wwtcRenderFinishedGraphic(array $job): string
         );
         wwtcDrawGraphicText(
             $canvas,
-            $layout['platoon']['name'],
-            (string) ($job['schoolName'] ?? ''),
+            $nameBox,
+            $schoolName,
             $italic,
             $blue,
             (float) $layout['italicScaleX'],
