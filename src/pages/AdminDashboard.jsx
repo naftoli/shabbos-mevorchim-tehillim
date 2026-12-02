@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate, Link } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext.jsx'
 import { useLiveData } from '@/lib/useLiveData.js'
@@ -30,6 +30,7 @@ import {
   reviewFlag,
 } from '@/services/api.js'
 import { schoolCampaignPath, useCampaignClock } from '@/lib/useCampaignClock.js'
+import { holdAdminShareNote } from '@/lib/platoonGraphics.js'
 import { amountLabel, formatFlagWhen, thresholdLabel } from '@/lib/overEntry.js'
 import { notDoneHeading, notDoneView } from '@/lib/notCompleted.js'
 import ClassName, { HebrewClassName } from '@/components/ClassName.jsx'
@@ -38,7 +39,7 @@ import { formatClassName } from '@/lib/formatClassName.js'
 const ROW_STRIPE = 'odd:bg-white even:bg-gray-100'
 import CustomLadderTool from '@/components/CustomLadderTool.jsx'
 
-function HqTools() {
+function HqTools({ year, month, monthPick }) {
   const { data, error, reload } = useLiveData(() => getHqVerify(), [])
   const { data: dedication, reload: reloadDedication } = useLiveData(() => getArmyDedication(), [])
   // getArmyDedication is async, so `dedication` is null on the first render and
@@ -48,6 +49,51 @@ function HqTools() {
   const [draft, setDraft] = useState(null)
   const text = draft ?? (dedication?.text || '')
   const [savedNote, setSavedNote] = useState('')
+  const noteRun = useRef(0)
+  const cancelNote = useRef(() => {})
+  const periodKey = `${year}|${month}|${monthPick}`
+  const seenPeriod = useRef(periodKey)
+
+  function clearSavedNote() {
+    noteRun.current += 1
+    cancelNote.current()
+    cancelNote.current = () => {}
+    setSavedNote('')
+  }
+
+  function startSavedNote() {
+    clearSavedNote()
+    return noteRun.current
+  }
+
+  function showSavedNote(run, message) {
+    if (run !== noteRun.current) return
+    cancelNote.current()
+    cancelNote.current = holdAdminShareNote({
+      setNote: setSavedNote,
+      message,
+      isCurrent: () => run === noteRun.current,
+    })
+  }
+
+  useEffect(() => () => cancelNote.current(), [])
+
+  useEffect(() => {
+    if (seenPeriod.current === periodKey) return
+    seenPeriod.current = periodKey
+    noteRun.current += 1
+    cancelNote.current()
+    cancelNote.current = () => {}
+    setSavedNote('')
+  }, [periodKey])
+
+  async function saveDedication() {
+    const run = startSavedNote()
+    await setArmyDedication(text)
+    showSavedNote(run, 'Saved for this month.')
+    reloadDedication()
+  }
+
   return (
     <Card className="p-5 sm:p-6">
       <p className="sh">Check the numbers</p>
@@ -67,7 +113,7 @@ function HqTools() {
       <div className="mt-5">
         <p className="sh">Army dedication</p>
         <textarea value={text} onChange={(e) => setDraft(e.target.value)} rows={3} placeholder="This month’s Tehillim is dedicated…" className="mt-2 w-full rounded-xl border border-line bg-[#eef4ff] px-3 py-2 text-navy" />
-        <Button variant="navy" className="mt-2" onClick={async () => { await setArmyDedication(text); setSavedNote('Saved for this month.'); reloadDedication() }}>Save dedication</Button>
+        <Button variant="navy" className="mt-2" onClick={saveDedication}>Save dedication</Button>
         {savedNote ? <p className="mt-2 text-sm text-green">{savedNote}</p> : null}
       </div>
     </Card>
@@ -79,7 +125,7 @@ function HqTools() {
 // Shvat means Mevorchim Shvat is quota position 1 and the grade ends in Teves.
 // HQ always sees this card. A school admin sees the picker only after HQ
 // turns on "allow this school to pick its own start month".
-function SchoolYearSetting({ school, isSuper, onSaved }) {
+function SchoolYearSetting({ school, isSuper, onSaved, onMonthPick }) {
   const saved = firstMonthFromRow(school)
   const savedAllow = allowSchoolPickFromRow(school)
   const [month, setMonth] = useState(saved)
@@ -153,7 +199,7 @@ function SchoolYearSetting({ school, isSuper, onSaved }) {
           <select
             aria-label="School year starts in"
             value={month}
-            onChange={(e) => setMonth(e.target.value)}
+            onChange={(e) => { setMonth(e.target.value); onMonthPick?.() }}
             className="min-h-11 w-full rounded-xl border border-line bg-[#eef4ff] px-3 py-2 sm:min-h-0 sm:w-auto"
           >
             {PLAIN_MONTHS.map((name) => (
@@ -938,6 +984,7 @@ export default function AdminDashboard() {
   const { admin, isSuper, logoutAdmin } = useAuth()
   const clock = useCampaignClock()
   const period = { year: clock.year, month: clock.currentMonth }
+  const [monthPick, setMonthPick] = useState(0)
   const { data: allSchoolsData } = useLiveData(() => (isSuper ? getSchools(period) : Promise.resolve([])), [isSuper, period.year, period.month])
   const allSchools = allSchoolsData ?? []
   const [schoolId, setSchoolId] = useState(admin?.schoolId || null)
@@ -972,7 +1019,7 @@ export default function AdminDashboard() {
 
         <FlagQueue schoolId={isSuper ? null : admin.schoolId} all={!!isSuper} actorName={admin.name} />
 
-        {isSuper ? <HqTools /> : null}
+        {isSuper ? <HqTools year={clock.year} month={clock.currentMonth} monthPick={monthPick} /> : null}
 
         {/* HQ: school switcher + worldwide snapshot */}
         {isSuper ? (
@@ -1028,7 +1075,7 @@ export default function AdminDashboard() {
               <Link to={schoolCampaignPath(school.id, period)} className="mt-3 inline-block text-sm font-semibold text-blue hover:underline">View public campaign page →</Link>
             </Card>
 
-            <SchoolYearSetting key={school.id} school={school} isSuper={isSuper} onSaved={reloadSchool} />
+            <SchoolYearSetting key={school.id} school={school} isSuper={isSuper} onSaved={reloadSchool} onMonthPick={() => setMonthPick((n) => n + 1)} />
 
             <SchoolLadderSetting key={`ladders-${school.id}`} school={school} onSaved={reloadSchool} />
 
@@ -1038,7 +1085,7 @@ export default function AdminDashboard() {
             {/* Set a school / class / child onto a ladder */}
             <LadderSetter key={`set-${school.id}`} schoolId={school.id} classes={base?.rows ?? []} hiddenLadders={school.hiddenLadders} />
 
-            <CustomLadderTool schoolId={school.id} />
+            <CustomLadderTool schoolId={school.id} monthPick={monthPick} />
 
             <ClassReport rows={base?.rows} month={clock.currentMonth} period={period} />
 
