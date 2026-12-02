@@ -303,6 +303,93 @@ test('the public Downloading line clears when the graphic finishes or fails', as
 
   const page = readFileSync(new URL('../../src/pages/PlatoonGraphics.jsx', import.meta.url), 'utf8')
   assert.match(page, /runPublicGraphicDownload/)
-  assert.match(page, /action === 'download' \? 'Download started\.' : action === 'copy-link' \? 'Link copied\.' : 'Share sheet opened\.'/)
-  assert.match(page, /Could not share\. Use Download instead\./)
+})
+
+test('the public share line clears when the share finishes, is cancelled, or fails', async () => {
+  let release
+  const pending = noteBox()
+  const running = graphics.runPublicGraphicShare({
+    setNote: pending.setNote,
+    share: (onAction) => new Promise((resolve) => {
+      onAction('share-link')
+      release = () => resolve('share-link')
+    }),
+  })
+  assert.deepEqual(pending.history, ['Share sheet opened.'])
+  release()
+  await running
+  assert.deepEqual(pending.history, ['Share sheet opened.', ''])
+  assert.equal(pending.note, '')
+
+  const copied = noteBox()
+  await graphics.runPublicGraphicShare({
+    setNote: copied.setNote,
+    share: async (onAction) => {
+      onAction('copy-link')
+    },
+  })
+  assert.deepEqual(copied.history, ['Link copied.', ''])
+
+  const started = noteBox()
+  await graphics.runPublicGraphicShare({
+    setNote: started.setNote,
+    share: async (onAction) => {
+      onAction('download')
+    },
+  })
+  assert.deepEqual(started.history, ['Download started.', ''])
+
+  const cancelled = noteBox()
+  await graphics.runPublicGraphicShare({
+    setNote: cancelled.setNote,
+    share: async (onAction) => {
+      onAction('share-link')
+      const err = new Error('cancelled')
+      err.name = 'AbortError'
+      throw err
+    },
+  })
+  assert.deepEqual(cancelled.history, ['Share sheet opened.', ''])
+
+  const failed = noteBox()
+  await graphics.runPublicGraphicShare({
+    setNote: failed.setNote,
+    share: async () => {
+      throw new Error('share failed')
+    },
+  })
+  assert.deepEqual(failed.history, ['Could not share. Use Download instead.', ''])
+
+  const failedAfter = noteBox()
+  await graphics.runPublicGraphicShare({
+    setNote: failedAfter.setNote,
+    share: async (onAction) => {
+      onAction('share-file')
+      throw new Error('sheet failed')
+    },
+  })
+  assert.deepEqual(failedAfter.history, ['Share sheet opened.', 'Could not share. Use Download instead.', ''])
+  assert.equal(failedAfter.note, '')
+
+  const downloading = noteBox()
+  downloading.setNote('Downloading Yeshivas Tomchei (Sample).')
+  await graphics.runPublicGraphicShare({
+    setNote: downloading.setNote,
+    isCurrent: () => false,
+    share: async (onAction) => {
+      onAction('copy-link')
+    },
+  })
+  assert.equal(downloading.note, 'Downloading Yeshivas Tomchei (Sample).')
+
+  assert.equal(graphics.publicShareStatus('download'), 'Download started.')
+  assert.equal(graphics.publicShareStatus('copy-link'), 'Link copied.')
+  assert.equal(graphics.publicShareStatus('share-link'), 'Share sheet opened.')
+  assert.equal(graphics.publicShareStatus('share-file'), 'Share sheet opened.')
+
+  const page = readFileSync(new URL('../../src/pages/PlatoonGraphics.jsx', import.meta.url), 'utf8')
+  const admin = readFileSync(new URL('../../src/pages/SchoolGraphicsShare.jsx', import.meta.url), 'utf8')
+  assert.match(page, /runPublicGraphicShare/)
+  assert.equal(admin.includes('runPublicGraphicShare'), false)
+  assert.match(admin, /Could not share\. Use Download or copy the link\./)
 })

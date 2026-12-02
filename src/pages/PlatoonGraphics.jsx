@@ -16,6 +16,7 @@ import {
   shareOrDownload,
   downloadUrl,
   runPublicGraphicDownload,
+  runPublicGraphicShare,
 } from '@/lib/platoonGraphics.js'
 
 export default function PlatoonGraphics() {
@@ -63,10 +64,12 @@ export default function PlatoonGraphics() {
   }
 
   async function onShare(school, graphic) {
-    setNote('')
+    const run = ++downloadRun.current
     const link = withDemoFlag(absoluteGraphicShareUrl(school.id, graphic.id, period))
-    try {
-      const action = await shareOrDownload({
+    await runPublicGraphicShare({
+      setNote,
+      isCurrent: () => run === downloadRun.current,
+      share: (onAction) => shareOrDownload({
         title: graphic.kind === 'top10' ? `${school.name} Top 10` : `${school.name} ${graphic.classLabel}`,
         text: parentShareMessage({
           schoolName: school.name,
@@ -79,12 +82,9 @@ export default function PlatoonGraphics() {
         url: link,
         fileUrl: graphic.fileUrl || null,
         filename: graphicDownloadName({ ...graphic, month, year }),
-      })
-      setNote(action === 'download' ? 'Download started.' : action === 'copy-link' ? 'Link copied.' : 'Share sheet opened.')
-    } catch (err) {
-      if (err?.name === 'AbortError') return
-      setNote('Could not share. Use Download instead.')
-    }
+        onAction,
+      }),
+    })
   }
 
   async function onDownload(school, graphic) {
