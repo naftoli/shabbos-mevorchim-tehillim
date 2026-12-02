@@ -703,7 +703,7 @@ function FlagQueue({ schoolId, all, actorName }) {
             ))}
           </ul>
           <div className="mt-4 hidden overflow-x-auto sm:block">
-            <table className="w-full min-w-[760px] text-left text-sm">
+            <table className="admin-flag-table w-full min-w-[760px] text-left text-sm">
               <thead>
                 <tr className="bg-track/60 text-muted">
                   <th className="px-3 py-2 font-cond uppercase">Kid</th>
@@ -717,14 +717,14 @@ function FlagQueue({ schoolId, all, actorName }) {
               </thead>
               <tbody>
                 {pending.map((row) => (
-                  <tr key={row.id} className="border-t border-line">
-                    <td className="px-3 py-2 font-semibold text-navy">{row.kidName}</td>
-                    <td className="px-3 py-2"><ClassName name={row.className} /></td>
-                    {all ? <td className="px-3 py-2">{row.schoolName}</td> : null}
-                    <td className="px-3 py-2">{amountLabel(row)}</td>
-                    <td className="px-3 py-2">above {thresholdLabel(row)}</td>
-                    <td className="px-3 py-2">{formatFlagWhen(row.createdAt)}</td>
-                    <td className="px-3 py-2">
+                  <tr key={row.id}>
+                    <td className="px-3 py-3 font-semibold text-navy">{row.kidName}</td>
+                    <td className="px-3 py-3"><ClassName name={row.className} /></td>
+                    {all ? <td className="px-3 py-3">{row.schoolName}</td> : null}
+                    <td className="px-3 py-3">{amountLabel(row)}</td>
+                    <td className="px-3 py-3">above {thresholdLabel(row)}</td>
+                    <td className="px-3 py-3">{formatFlagWhen(row.createdAt)}</td>
+                    <td className="px-3 py-3">
                       <div className="flex gap-2">
                         <Button type="button" variant="navy" className="!px-3 !py-1 !text-sm" disabled={busy != null} onClick={() => decide(row.id, 'accept')}>Accept</Button>
                         <Button type="button" variant="outline" className="!px-3 !py-1 !text-sm" disabled={busy != null} onClick={() => decide(row.id, 'remove')}>Remove</Button>
@@ -843,7 +843,7 @@ function ClassReport({ rows, month, period }) {
         })}
       </ul>
       <div className="hidden overflow-x-auto sm:block">
-        <table className="w-full min-w-[520px] text-left text-sm">
+        <table className="admin-class-table w-full min-w-[520px] text-left text-sm">
           <thead><tr className="bg-track/60 text-muted">
             <th className="px-4 py-2 font-cond uppercase">Class</th>
             <th className="px-4 py-2 text-right font-cond uppercase">Soldiers</th>
@@ -851,22 +851,21 @@ function ClassReport({ rows, month, period }) {
             <th className="px-4 py-2 text-right font-cond uppercase">Said</th>
             <th className="px-4 py-2 text-right font-cond uppercase">Completed</th>
           </tr></thead>
-          {list.map((c, i) => {
+          {list.map((c) => {
             const isOpen = open.has(String(c.id))
-            const stripe = i % 2 === 0 ? 'bg-white' : 'bg-gray-100'
             return (
-              <tbody key={c.id} className={stripe}>
-                <tr className="border-t border-line">
-                  <td className="px-4 py-2 font-semibold text-navy">
+              <tbody key={c.id}>
+                <tr>
+                  <td className="px-4 py-3 font-semibold text-navy">
                     <button type="button" className="text-left" aria-expanded={isOpen} onClick={() => toggle(c.id)}>
                       <HebrewClassName name={c.name} grade={c.grade} /> {c.perfect ? '★' : ''}
                       <span className="mt-0.5 block text-xs font-semibold text-muted">{isOpen ? 'Hide soldiers' : 'Show soldiers'}</span>
                     </button>
                   </td>
-                  <td className="px-4 py-2 text-right tabular-nums">{c.size}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{fmt(c.goal)}</td>
-                  <td className="px-4 py-2 text-right font-bold tabular-nums text-green">{fmt(c.accomplished)}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{c.completed}/{c.size}</td>
+                  <td className="px-4 py-3 text-right tabular-nums">{c.size}</td>
+                  <td className="px-4 py-3 text-right tabular-nums">{fmt(c.goal)}</td>
+                  <td className="px-4 py-3 text-right font-bold tabular-nums text-green">{fmt(c.accomplished)}</td>
+                  <td className="px-4 py-3 text-right tabular-nums">{c.completed}/{c.size}</td>
                 </tr>
                 {isOpen ? (
                   <tr>
