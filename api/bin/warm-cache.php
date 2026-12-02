@@ -10,20 +10,20 @@ declare(strict_types=1);
 // (setArmyResults()+setASR(), cached as army_aggregates.<year>.<jd>):
 //
 //   - The CURRENT month changes as marks come in, so it is force-rebuilt on
-//     every run — new numbers appear within a minute.
+//     every run, so new numbers appear by the next run.
 //   - EARLIER months are frozen once their weekend passes and hold a long cache
 //     life (wwtcFrozenCacheTtl), so they are only rebuilt when their cache is
 //     actually cold or stale — e.g. right after a write flushed the cache. A
-//     warm earlier month is a cheap no-op, so running this every minute does
+//     warm earlier month is a cheap no-op, so running this often does
 //     not keep recomputing them.
 //
-// Run every minute, as the cPanel account user (so the cache files it writes
+// Run every 5 minutes, as the cPanel account user (so the cache files it writes
 // are the same ones Apache reads). Output is not redirected. The script prints
 // nothing when every month warms fine, so cron sends no mail. When a month fails,
 // it prints a report and exits 1, and cron emails that to the crontab's MAILTO
 // address. Cron:
 //
-//   * * * * * ea-php72 /home/mashpia/public_html/shabbos-mevorchim-tehillim/api/bin/warm-cache.php
+//   */5 * * * * ea-php72 /home/mashpia/public_html/shabbos-mevorchim-tehillim/api/bin/warm-cache.php
 //
 // Add -v when running it by hand to see what each run did.
 
@@ -69,11 +69,17 @@ foreach ($months as $mo) {
 
     try {
         if ($jd === $current) {
-            // Force a rebuild so new marks show within the minute. wwtcTryRefresh
+            // Force a rebuild so new marks show by the next run. wwtcTryRefresh
             // writes atomically under a non-blocking lock, so an overlapping run
             // simply skips.
             $ran = wwtcTryRefresh(wwtcCacheFile($key), $producer) !== null;
             $warmLines[] = sprintf('%s %s (current) %.1fs', $ran ? 'forced ' : 'skipped', $key, microtime(true) - $t);
+            if (!$ran && is_writable(wwtcCacheDir())) {
+                // Another run holds the lock and is rebuilding this month right
+                // now (common after a flush, since a cold run takes minutes). Its
+                // entry may not exist yet, which is fine, so don't check it.
+                continue;
+            }
         } else {
             // Rebuild only if cold or past the long frozen TTL; a warm month is a
             // cache hit and does no work. Uses the same key/TTL wwtcArmyAggregates()
