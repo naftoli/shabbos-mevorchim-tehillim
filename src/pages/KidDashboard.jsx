@@ -114,6 +114,9 @@ export default function KidDashboard() {
     : 0
   const [said, setSaid] = useState('')
   const [mins, setMins] = useState('')
+  const [reportEditing, setReportEditing] = useState(false)
+  const [justSaved, setJustSaved] = useState(null)
+  const [reportMonthSeen, setReportMonthSeen] = useState(null)
   const [confirming, setConfirming] = useState(null)
   const [notice, setNotice] = useState('')
   const [noticeTone, setNoticeTone] = useState('ok')
@@ -133,6 +136,12 @@ export default function KidDashboard() {
     setSaid(cur && cur.said ? String(cur.said) : '')
     setMins(cur && cur.saidMinutes ? String(cur.saidMinutes) : '')
     setSeeded(seedKey)
+  }
+  const reportScope = `${kid?.id ?? ''}|${cur?.month ?? ''}`
+  if (reportScope !== reportMonthSeen) {
+    setReportMonthSeen(reportScope)
+    setReportEditing(false)
+    setJustSaved(null)
   }
 
   if (!kid) return <Navigate to="/login" replace />
@@ -217,6 +226,16 @@ export default function KidDashboard() {
   // the current month). Undefined (demo) counts as open; only an explicit false
   // from the live API closes the form.
   const reportOpen = cur.reportOpen !== false
+  const savedThisVisit = !!(justSaved && justSaved.month === cur.month)
+  const savedKap = savedThisVisit ? justSaved.kapitlach : (Number(cur.said) || 0)
+  const savedMin = savedThisVisit ? justSaved.minutes : (Number(cur.saidMinutes) || 0)
+  const showSavedSummary = reportOpen && !reportEditing && (savedThisVisit || savedKap > 0 || savedMin > 0)
+
+  function editSavedReport() {
+    setSaid(String(savedKap))
+    setMins(String(savedMin))
+    setReportEditing(true)
+  }
 
   async function saveReport(extra = {}) {
     if (!reportOpen) return
@@ -269,6 +288,14 @@ export default function KidDashboard() {
       setNoticeTone('warn')
       setNotice('Saved as flagged. It does not count yet — your base commander and HQ will review it.')
       return
+    }
+    if (prog?.current) {
+      const kapSaved = Number(prog.current.said) || 0
+      const minSaved = Number(prog.current.saidMinutes) || 0
+      setSaid(String(kapSaved))
+      setMins(String(minSaved))
+      setJustSaved({ month: cur.month, kapitlach: kapSaved, minutes: minSaved })
+      setReportEditing(false)
     }
     if (extra.confirmed) {
       setNoticeTone('ok')
@@ -378,7 +405,7 @@ export default function KidDashboard() {
               <p className="mb-4 text-center text-sm font-semibold text-navy">
                 You reported {fmt(cur.said)} of {cur.quota} kapitlach{cur.saidMinutes > 0 ? <> in {fmt(cur.saidMinutes)} minutes</> : null}.
               </p>
-            ) : !reportOpen ? null : (
+            ) : !reportOpen || showSavedSummary ? null : (
               <p className="mb-4 text-center text-sm text-muted">Tell us what you said — it’s counted for your class, school and army.</p>
             )}
             {switched ? <p className="mb-3 text-center text-sm font-semibold text-navy">Signed out of the last soldier. You’re signed in as {kid.name.split(' ')[0]}.</p> : null}
@@ -406,11 +433,18 @@ export default function KidDashboard() {
               </div>
             ) : null}
             {reportOpen ? (
-              <div className="grid grid-cols-2 items-end gap-3 sm:mx-auto sm:max-w-xl sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-                <Field label="Kapitlach I said"><Input className="!min-h-11 w-full" inputMode="numeric" value={said} onChange={(e) => { setSaid(e.target.value); setNotice('') }} onFocus={() => emitCue('report-form', cueReport())} /></Field>
-                <Field label="Minutes I said"><Input className="!min-h-11 w-full" inputMode="numeric" value={mins} onChange={(e) => setMins(e.target.value)} /></Field>
-                <button type="button" className="btn btn-gold col-span-2 min-h-11 w-full sm:col-span-1 sm:w-auto" onClick={() => saveReport()}>Save</button>
-              </div>
+              showSavedSummary ? (
+                <div className="text-center sm:mx-auto sm:max-w-xl">
+                  <p className="text-sm font-semibold text-navy">{`Saved: ${fmt(savedKap)} kapitlach, ${fmt(savedMin)} minutes`}</p>
+                  <Button type="button" variant="outline" className="mt-3 min-h-11" onClick={editSavedReport}>Edit</Button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 items-end gap-3 sm:mx-auto sm:max-w-xl sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                  <Field label="Kapitlach I said"><Input className="!min-h-11 w-full" inputMode="numeric" value={said} onChange={(e) => { setSaid(e.target.value); setNotice('') }} onFocus={() => emitCue('report-form', cueReport())} /></Field>
+                  <Field label="Minutes I said"><Input className="!min-h-11 w-full" inputMode="numeric" value={mins} onChange={(e) => setMins(e.target.value)} /></Field>
+                  <button type="button" className="btn btn-gold col-span-2 min-h-11 w-full sm:col-span-1 sm:w-auto" onClick={() => saveReport()}>Save</button>
+                </div>
+              )
             ) : (
               <div className="rounded-2xl border border-navy/15 bg-navy/5 p-4 text-center sm:mx-auto sm:max-w-xl">
                 <p className="font-display text-base font-black text-navy">Reporting for <span className="font-heb">{MONTH_HEB[cur.month] ?? cur.month}</span> is closed</p>
