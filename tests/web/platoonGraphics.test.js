@@ -393,3 +393,14 @@ test('the public share line clears when the share finishes, is cancelled, or fai
   assert.equal(admin.includes('runPublicGraphicShare'), false)
   assert.match(admin, /Could not share\. Use Download or copy the link\./)
 })
+
+test('a school with no graphics this month says to pick a different month', async () => {
+  const page = readFileSync(new URL('../../src/pages/PlatoonGraphics.jsx', import.meta.url), 'utf8')
+  assert.match(page, /No Perfect Platoon graphics for this school this month\./)
+  assert.match(page, /<p className="mt-3 text-sm text-navy">Pick a different month\.<\/p>/)
+  assert.equal(page.includes('Search for a school'), false)
+  assert.equal(page.includes('<Link'), false)
+  const i18n = await import('@/lib/i18n.js')
+  assert.equal(i18n.lookup('fr', 'Pick a different month.'), 'Pick a different month.')
+  assert.equal(i18n.lookup('en', 'Pick a different month.'), 'Pick a different month.')
+})
