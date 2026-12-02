@@ -6,7 +6,7 @@ import { useLiveData } from '@/lib/useLiveData.js'
 import { GRADE_LABEL, MONTH_HEB, finishGrade } from '@/data/ladders.js'
 import { nextShabbosMevorchim } from '@/lib/shabbosMevorchim.js'
 import { IS_DEMO } from '@/lib/liveMode.js'
-import { BOT_NAME, autoOpenFor, ladderMenu, openingGreeting, peekText, quickRepliesFor, readSituation, scriptedTurn, stepLadder } from '@/lib/general613.js'
+import { BOT_NAME, autoOpenFor, commanderBarText, commanderMessageText, ladderMenu, openingGreeting, peekText, quickRepliesFor, readSituation, scriptedTurn, stepLadder } from '@/lib/general613.js'
 import { canListen, canSpeak, releaseCallMic, speak, startRecognition, stopSpeaking, stripForSpeech } from '@/lib/speech.js'
 import { answerSheet, ladderChangeReply, ladderConfirmedReply, ladderStepReply, looksLikeEcho, voiceCommand, wantsLadderChange } from '@/lib/kidAnswers.js'
 import { formatClassName } from '@/lib/formatClassName.js'
@@ -401,7 +401,6 @@ export default function ChatBuddy() {
     reviewMonths: reviewMonthsFromProgress(progress),
   }
   const dueNow = ctx ? selectCommanderScripts(scriptInput) : []
-  const suppressLegacy = ctx ? suppressLegacyGreeting(scriptInput) : false
   const scriptKey = [
     kidId ?? '',
     ctx?.ladder ?? '',
@@ -494,14 +493,24 @@ export default function ChatBuddy() {
 
   // Speak one line. Latest call wins; emoji are stripped inside speak().
   // The mic stays open while he talks so the child can interrupt.
+  // "Speaking…" waits until audio actually starts, and always clears when the
+  // voice request fails, times out, or finishes. The written line stays up.
   const say = useCallback((text) => {
     const gen = ++sayGen.current
-    const willTalk = !mutedRef.current && canSpeak() && !!stripForSpeech(text)
+    const willTalk = !mutedRef.current && !!stripForSpeech(text)
     if (text) lastSpokenRef.current = text
     speakingTextRef.current = willTalk ? text : speakingTextRef.current
     speakingRef.current = willTalk
-    if (willTalk) setSpeaking(true)
-    const done = speak(text, { muted: mutedRef.current, gender: ctxRef.current?.gender })
+    setSpeaking(false)
+    const done = speak(text, {
+      muted: mutedRef.current,
+      gender: ctxRef.current?.gender,
+      onStart: () => {
+        if (gen !== sayGen.current) return
+        speakingRef.current = true
+        setSpeaking(true)
+      },
+    })
     done.finally(() => {
       if (gen !== sayGen.current) return
       setSpeaking(false)
@@ -1118,10 +1127,17 @@ export default function ChatBuddy() {
     : greeting
   const showPeek = !open && !peekClosed && pathname === '/me' && !!peek
   const micOk = canListen()
-  // The opening greeting is a derived first bubble (not seeded into state), so the
-  // panel shows it without a set-state-in-effect; the real conversation follows.
-  const showLegacy = !suppressLegacy && dueNow.length === 0 && !!shownGreeting
-  const thread = showLegacy ? [{ id: 'w', from: 'bot', text: shownGreeting }, ...messages] : messages
+  // The greeting is on screen as soon as we know it. Speech never gates it:
+  // a failed or slow /api/speak must not leave this panel blank.
+  const messageText = ctx
+    ? commanderMessageText({ scripts: dueNow, greeting: shownGreeting || peekText(ctx) })
+    : ''
+  const threadHasBot = messages.some((m) => m.from === 'bot' && String(m.text || '').trim())
+  const thread = !threadHasBot && messageText
+    ? [{ id: 'w', from: 'bot', text: messageText }, ...messages]
+    : messages
+  const firstBot = thread.find((m) => m.from === 'bot' && String(m.text || '').trim())
+  const barText = commanderBarText(firstBot?.text || messageText)
   const latestScriptId = [...thread].reverse().find((m) => m.scriptId && m.scriptId !== 'replay')?.scriptId
   const statusLine = engine === 'pending'
     ? 'Connecting…'
@@ -1166,22 +1182,25 @@ export default function ChatBuddy() {
       {/* Panel */}
       {open ? (
         <div className={`fixed bottom-4 right-4 z-[70] flex w-[22rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[22px] bg-card shadow-hover ring-1 ring-line sm:bottom-6 sm:right-6 ${pathname === '/ladders' ? 'h-[20rem] max-h-[46vh]' : 'h-[32rem] max-h-[80vh]'}`}>
-          <div className="hero-navy flex items-center gap-3 px-4 py-3">
+          <div className="hero-navy flex items-start gap-2 px-3 py-3 sm:gap-3 sm:px-4">
             <Avatar />
             <div className="min-w-0 flex-1">
-              <p className="font-display text-[17px] font-black leading-none text-white">{BOT_NAME}</p>
-              <p className="mt-0.5 text-[12px] text-white/70">{statusLine}</p>
+              <p className="break-words font-display text-[15px] font-black leading-tight text-white sm:text-[17px]">{BOT_NAME}</p>
+              {barText ? (
+                <p data-commander-greeting className="mt-1 max-h-24 overflow-y-auto whitespace-pre-line break-words text-[13px] leading-snug text-white sm:max-h-28 sm:text-[14px]">{barText}</p>
+              ) : null}
+              <p data-commander-status className="mt-0.5 text-[12px] leading-snug text-white/70">{statusLine}</p>
             </div>
             <button
               type="button"
               onClick={toggleMute}
               aria-pressed={muted}
               aria-label={muted ? `Unmute ${BOT_NAME}` : `Mute ${BOT_NAME}`}
-              className={`grid h-8 w-8 place-items-center rounded-full transition hover:bg-white/10 ${muted ? 'text-gold' : 'text-white/80'}`}
+              className={`grid h-8 w-8 shrink-0 place-items-center rounded-full transition hover:bg-white/10 ${muted ? 'text-gold' : 'text-white/80'}`}
             >
               <SpeakerIcon muted={muted} />
             </button>
-            <button type="button" onClick={closePanel} aria-label="Close chat" className="grid h-8 w-8 place-items-center rounded-full text-white/80 transition hover:bg-white/10">
+            <button type="button" onClick={closePanel} aria-label="Close chat" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-white/80 transition hover:bg-white/10">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
             </button>
           </div>
@@ -1192,7 +1211,8 @@ export default function ChatBuddy() {
                 <span
                   data-script={m.scriptId || undefined}
                   data-script-latest={m.scriptId && m.scriptId === latestScriptId ? 'true' : undefined}
-                  className={`inline-block max-w-[85%] whitespace-pre-line rounded-2xl px-3.5 py-2 text-[14px] leading-snug ${m.from === 'kid' ? 'rounded-br-md bg-navy text-white' : 'rounded-bl-md bg-card text-navy ring-1 ring-line'}`}
+                  data-commander-message={m.from === 'bot' ? 'true' : undefined}
+                  className={`inline-block max-w-[85%] whitespace-pre-line break-words rounded-2xl px-3.5 py-2 text-[14px] leading-snug ${m.from === 'kid' ? 'rounded-br-md bg-navy text-white' : 'rounded-bl-md bg-card text-navy ring-1 ring-line'}`}
                 >
                   {m.text}
                 </span>

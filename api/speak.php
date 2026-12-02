@@ -9,9 +9,29 @@ declare(strict_types=1);
  * script (ches and chaf are the phoneme x) and this returns a WAV from
  * eSpeak NG, the engine that actually produces that guttural.
  *
- * No shell is involved: the script is written to a file and passed as an
- * argument. Requires the espeak-ng binary on the API host.
+ * No shell metacharacters from the script: the line is written to a file and
+ * the path is passed as one escaped argument. Requires the espeak-ng binary
+ * on the API host. mashpia.com runs PHP 7.2, whose proc_open accepts a
+ * command string only — an argument array throws and the API turns that
+ * into HTTP 500. This file builds an escaped string instead.
+ *
+ * This route does not use an API key. A missing espeak-ng (or a disabled
+ * proc_open) returns 503, and the page keeps the greeting as text.
  */
+
+/**
+ * One shell-escaped command. Each token is quoted on its own so PHP 7.2
+ * receives the same arguments the array form would have passed.
+ */
+function wwtcSpeakCommand(string $bin, string $wav, string $txt): string
+{
+    $args = [$bin, '-v', 'en-us', '-s', '142', '-p', '44', '-w', $wav, '-f', $txt];
+    $quoted = [];
+    foreach ($args as $arg) {
+        $quoted[] = escapeshellarg($arg);
+    }
+    return implode(' ', $quoted);
+}
 
 function wwtcSpeakReject(string $script): ?string
 {
@@ -29,30 +49,51 @@ function wwtcSpeakWav(string $script): ?string
     if (wwtcSpeakReject($script) !== null) {
         return null;
     }
+    if (!function_exists('proc_open')) {
+        return null;
+    }
     $bin = trim((string) (getenv('WWTC_ESPEAK') ?: 'espeak-ng'));
     if ($bin === '' || !preg_match('#^[A-Za-z0-9_./+-]+$#', $bin)) {
         return null;
     }
-    $dir = sys_get_temp_dir() . '/wwtc-speak-' . bin2hex(random_bytes(6));
-    if (!mkdir($dir, 0700, true) && !is_dir($dir)) {
+    try {
+        $dir = sys_get_temp_dir() . '/wwtc-speak-' . bin2hex(random_bytes(6));
+    } catch (\Throwable $e) {
+        return null;
+    }
+    if (!@mkdir($dir, 0700, true) && !is_dir($dir)) {
         return null;
     }
     $txt = $dir . '/line.txt';
     $wav = $dir . '/line.wav';
-    file_put_contents($txt, $script);
-    $proc = proc_open(
-        [$bin, '-v', 'en-us', '-s', '142', '-p', '44', '-w', $wav, '-f', $txt],
-        [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-        $pipes,
-        $dir
-    );
+    if (file_put_contents($txt, $script) === false) {
+        @rmdir($dir);
+        return null;
+    }
+    $pipes = [];
+    try {
+        $proc = proc_open(
+            wwtcSpeakCommand($bin, $wav, $txt),
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+            $dir
+        );
+    } catch (\Throwable $e) {
+        @unlink($txt);
+        @rmdir($dir);
+        return null;
+    }
     if (!is_resource($proc)) {
         @unlink($txt);
         @rmdir($dir);
         return null;
     }
-    fclose($pipes[1]);
-    fclose($pipes[2]);
+    if (isset($pipes[1]) && is_resource($pipes[1])) {
+        fclose($pipes[1]);
+    }
+    if (isset($pipes[2]) && is_resource($pipes[2])) {
+        fclose($pipes[2]);
+    }
     $code = proc_close($proc);
     $bytes = ($code === 0 && is_file($wav)) ? file_get_contents($wav) : false;
     @unlink($wav);

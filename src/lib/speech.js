@@ -225,7 +225,7 @@ export function armVoice() {
  * 'blocked' means the browser refused autoplay (or never started). The caller
  * can retry from a user gesture. Never throws.
  */
-function playWav(bytes, my) {
+function playWav(bytes, my, onStart) {
   const blob = new Blob([bytes], { type: 'audio/wav' })
   const url = URL.createObjectURL(blob)
   const audio = new Audio(url)
@@ -246,27 +246,44 @@ function playWav(bytes, my) {
       if (my !== token) {
         audio.pause()
         finish('interrupted')
+        return
       }
+      onStart?.()
     }).catch(() => finish('blocked'))
   })
 }
 
-async function speakFromApi(script, my) {
+const SPEAK_API_TIMEOUT_MS = 20000
+
+async function speakFromApi(script, my, timeoutMs, onStart) {
   const ctrl = new AbortController()
-  const timer = setTimeout(() => ctrl.abort(), 20000)
+  let timer = 0
+  // A hung request must lose even when fetch ignores the abort signal.
+  const request = fetch(SPEAK_ENDPOINT, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ script }),
+    signal: ctrl.signal,
+  }).then(
+    (res) => res,
+    () => null,
+  )
+  const timeout = new Promise((resolve) => {
+    timer = setTimeout(() => {
+      ctrl.abort()
+      resolve(null)
+    }, timeoutMs)
+  })
   try {
-    const res = await fetch(SPEAK_ENDPOINT, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ script }),
-      signal: ctrl.signal,
-    })
+    const res = await Promise.race([request, timeout])
+    clearTimeout(timer)
+    timer = 0
     if (my !== token) return 'interrupted'
-    if (!res.ok) return null
+    if (!res || !res.ok) return null
     const bytes = await res.arrayBuffer()
     if (my !== token) return 'interrupted'
     if (!bytes || bytes.byteLength < 44) return null
-    return playWav(bytes, my)
+    return playWav(bytes, my, onStart)
   } catch {
     return null
   } finally {
@@ -274,7 +291,7 @@ async function speakFromApi(script, my) {
   }
 }
 
-function speakWithBrowser(text, my, gender) {
+function speakWithBrowser(text, my, gender, onStart) {
   const synth = canSpeak() ? window.speechSynthesis : null
   const chunks = speechChunks(text)
   const cancelNow = () => {
@@ -301,9 +318,10 @@ function speakWithBrowser(text, my, gender) {
     const safety = () => {
       if (settled) return
       if (my !== token) { finish('interrupted'); return }
-      // Keep waiting while this queue is still playing. Cancelling here
-      // would cut him off mid-sentence.
-      if ((synth.speaking || synth.pending) && safetyTries < 180) {
+      // A stuck speechSynthesis.speaking flag used to keep "Speaking…" up for
+      // minutes after the voice never started. Only extend while this line
+      // has actually begun.
+      if (started && (synth.speaking || synth.pending) && safetyTries < 180) {
         safetyTries += 1
         safetyTimer = window.setTimeout(safety, 1000)
         return
@@ -326,6 +344,7 @@ function speakWithBrowser(text, my, gender) {
           utter.onstart = () => {
             started = true
             window.clearTimeout(startTimer)
+            onStart?.()
           }
         }
         utter.onend = () => {
@@ -372,7 +391,7 @@ function speakWithBrowser(text, my, gender) {
   })
 }
 
-export function speak(text, { muted = false, gender = null } = {}) {
+export function speak(text, { muted = false, gender = null, onStart = null, timeoutMs = SPEAK_API_TIMEOUT_MS } = {}) {
   const plain = speechPlain(text)
   const my = ++token
   stopAudio()
@@ -383,10 +402,11 @@ export function speak(text, { muted = false, gender = null } = {}) {
   if (!plain) return Promise.resolve('empty')
   if (typeof window === 'undefined' || typeof fetch !== 'function') return Promise.resolve('unavailable')
   const script = phonemeScript(plain)
-  return speakFromApi(script, my).then((status) => {
+  const limit = Number(timeoutMs) > 0 ? Number(timeoutMs) : SPEAK_API_TIMEOUT_MS
+  return speakFromApi(script, my, limit, onStart).then((status) => {
     if (status) return status
     if (my !== token) return 'interrupted'
-    return speakWithBrowser(text, my, gender)
+    return speakWithBrowser(text, my, gender, onStart)
   })
 }
 

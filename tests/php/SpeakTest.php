@@ -14,6 +14,16 @@ function expect(bool $ok, string $message): void
     exit(1);
 }
 
+$command = wwtcSpeakCommand('espeak-ng', '/tmp/line.wav', '/tmp/line.txt');
+expect(is_string($command) && $command !== '', 'the speak command is a string');
+expect(strpos($command, 'espeak-ng') !== false, 'the speak command names espeak-ng');
+expect(strpos($command, '-v') !== false && strpos($command, 'en-us') !== false, 'the speak command asks for an English voice');
+expect(strpos($command, '/tmp/line.txt') !== false, 'the speak command reads the script file');
+
+$speakSource = (string) file_get_contents(__DIR__ . '/../../api/speak.php');
+expect(preg_match('/proc_open\(\s*\[/', $speakSource) !== 1, 'proc_open is not given an argument array');
+expect(strpos($speakSource, 'wwtcSpeakCommand(') !== false, 'proc_open is given the escaped command string');
+
 expect(wwtcSpeakReject('') === 'empty', 'an empty script is refused');
 expect(wwtcSpeakReject(str_repeat('a', 8001)) === 'empty', 'an overlong script is refused');
 expect(wwtcSpeakReject("[[x'ESvn]]\xC2\xA0") === 'bad', 'a non-ascii script is refused');

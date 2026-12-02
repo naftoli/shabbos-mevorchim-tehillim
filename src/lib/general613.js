@@ -155,6 +155,45 @@ export function peekText(ctx) {
   return openingGreeting(ctx)
 }
 
+// Used only when the soldier is signed in and neither an official script nor
+// the opening greeting produced a line. The app's own copy is preferred.
+export const COMMANDER_FALLBACK_GREETING = "Hi! Welcome to My Tehillim. Your Virtual Commander is ready to assist you!"
+
+/**
+ * Text for the commander the moment a soldier is on My Tehillim.
+ * Official scripts win. Otherwise the opening greeting. The voice is separate:
+ * this line is shown even when /api/speak fails.
+ */
+export function commanderMessageText({ scripts, greeting } = {}) {
+  const fromScripts = (Array.isArray(scripts) ? scripts : [])
+    .map((item) => String(item?.text ?? '').trim())
+    .filter(Boolean)
+    .join('\n\n')
+  if (fromScripts) return fromScripts
+  const helloLine = String(greeting ?? '').trim()
+  if (helloLine) return helloLine
+  return COMMANDER_FALLBACK_GREETING
+}
+
+/** Opening lines for the header bar. The full message stays in the thread. */
+export function commanderBarText(message) {
+  const block = String(message ?? '').trim()
+  if (!block) return ''
+  const first = block.split(/\n+/).map((part) => part.trim()).find(Boolean) || block
+  const sentences = first.split(/(?<=[.!?])\s+/).map((part) => part.trim()).filter(Boolean)
+  if (!sentences.length) return first
+  // A lone "Hi!" is not the greeting. Keep the next sentence too, and stop
+  // before the bar grows past a few wrapped lines on a phone.
+  let line = sentences[0]
+  for (let i = 1; i < sentences.length; i++) {
+    if (line.length >= 48) break
+    const next = `${line} ${sentences[i]}`
+    if (next.length > 180) break
+    line = next
+  }
+  return line
+}
+
 function resolveFocus(ctx) {
   const options = openLadders(ctx?.grade, ctx?.hiddenLadders)
   const focused = Number(ctx?.focusLadder)
