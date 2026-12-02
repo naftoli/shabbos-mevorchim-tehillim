@@ -143,7 +143,7 @@ export default function PlatoonGraphicsOffice() {
           month={month}
           onChange={writeMonth}
         />
-        <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Graphics to send">
+        <div className="mt-4 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Graphics to send">
           {[
             ['to-send', `To send (${counts.toSend})`],
             ['sent', `Sent (${counts.sent})`],

@@ -718,13 +718,13 @@ function FlagQueue({ schoolId, all, actorName }) {
             <table className="admin-flag-table w-full min-w-[760px] text-left text-sm">
               <thead>
                 <tr className="bg-track/60 text-muted">
-                  <th className="px-3 py-2 font-cond uppercase">Kid</th>
-                  <th className="px-3 py-2 font-cond uppercase">Class</th>
-                  {all ? <th className="px-3 py-2 font-cond uppercase">Base</th> : null}
-                  <th className="px-3 py-2 font-cond uppercase">Amount</th>
-                  <th className="px-3 py-2 font-cond uppercase">Threshold</th>
-                  <th className="px-3 py-2 font-cond uppercase">Date</th>
-                  <th className="px-3 py-2 font-cond uppercase">Review</th>
+                  <th className="px-3 py-2 font-cond text-[18px] uppercase">Kid</th>
+                  <th className="px-3 py-2 font-cond text-[18px] uppercase">Class</th>
+                  {all ? <th className="px-3 py-2 font-cond text-[18px] uppercase">Base</th> : null}
+                  <th className="px-3 py-2 font-cond text-[18px] uppercase">Amount</th>
+                  <th className="px-3 py-2 font-cond text-[18px] uppercase">Threshold</th>
+                  <th className="px-3 py-2 font-cond text-[18px] uppercase">Date</th>
+                  <th className="px-3 py-2 font-cond text-[18px] uppercase">Review</th>
                 </tr>
               </thead>
               <tbody>
@@ -857,11 +857,11 @@ function ClassReport({ rows, month, period }) {
       <div className="hidden overflow-x-auto sm:block">
         <table className="admin-class-table w-full min-w-[520px] text-left text-sm">
           <thead><tr className="bg-track/60 text-muted">
-            <th className="px-4 py-2 font-cond uppercase">Class</th>
-            <th className="px-4 py-2 text-right font-cond uppercase">Soldiers</th>
-            <th className="px-4 py-2 text-right font-cond uppercase">Goal</th>
-            <th className="px-4 py-2 text-right font-cond uppercase">Said</th>
-            <th className="px-4 py-2 text-right font-cond uppercase">Completed</th>
+            <th className="px-4 py-2 font-cond text-[18px] uppercase">Class</th>
+            <th className="px-4 py-2 text-right font-cond text-[18px] uppercase">Soldiers</th>
+            <th className="px-4 py-2 text-right font-cond text-[18px] uppercase">Goal</th>
+            <th className="px-4 py-2 text-right font-cond text-[18px] uppercase">Said</th>
+            <th className="px-4 py-2 text-right font-cond text-[18px] uppercase">Completed</th>
           </tr></thead>
           {list.map((c) => {
             const isOpen = open.has(String(c.id))
