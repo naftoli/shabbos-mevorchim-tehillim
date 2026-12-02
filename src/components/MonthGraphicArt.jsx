@@ -1,115 +1,71 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { asset } from '@/lib/asset.js'
 import layout from '@/lib/graphicLayout.json'
-import { fitGraphicSize } from '@/lib/graphicFit.js'
+import {
+  DISPLAY_FONT as DISPLAY,
+  GRAPHIC_SIDE,
+  ITALIC_FONT as ITALIC,
+  graphicNameBox,
+  packGraphicWords,
+} from '@/lib/graphicWords.js'
 
-const DISPLAY = '"Bebas Neue", Impact, sans-serif'
-const ITALIC = '"Montserrat ExtraBold Italic", Georgia, serif'
-
-function canvasContext() {
-  if (typeof document === 'undefined') return null
-  if (!canvasContext.ctx) {
-    canvasContext.ctx = document.createElement('canvas').getContext('2d')
-  }
-  return canvasContext.ctx
-}
-
-function measureWidth(fontFamily, size, text, scaleX) {
-  const ctx = canvasContext()
-  if (!ctx) return text.length * size * 0.5
-  ctx.font = `${size}px ${fontFamily}`
-  return ctx.measureText(text).width * scaleX
-}
-
-function capHeight(fontFamily, size) {
-  const ctx = canvasContext()
-  if (!ctx) return size * 0.72
-  ctx.font = `${size}px ${fontFamily}`
-  const metrics = ctx.measureText('H')
-  const ascent = metrics.actualBoundingBoxAscent || 0
-  const descent = metrics.actualBoundingBoxDescent || 0
-  return ascent + descent || size * 0.72
-}
-
-function GraphicWords({ box, text, fontFamily, scaleX, upper, capFraction, color }) {
-  const ref = useRef(null)
-  const [fit, setFit] = useState(null)
-  const shown = upper ? String(text || '').toUpperCase() : String(text || '')
-
-  useLayoutEffect(() => {
-    const el = ref.current
-    const square = el?.closest('[data-graphic]')
-    if (!el || !square) return
-    let cancel = false
-    const layoutText = () => {
-      if (cancel) return
-      const side = square.clientWidth
-      if (!side) return
-      const words = shown.split(/\s+/).filter(Boolean)
-      const maxCap = capFraction * side
-      const probe = capHeight(fontFamily, 100)
-      const maxSize = probe > 0 ? (maxCap * 100) / probe : maxCap
-      const packed = fitGraphicSize({
-        words,
-        maxWidth: box.w * side,
-        maxHeight: box.h * side,
-        maxSize,
-        minSize: 8,
-        measure: (size, line) => measureWidth(fontFamily, size, line, scaleX),
-        capHeight: (size) => capHeight(fontFamily, size),
-        linePitch: (size) => capHeight(fontFamily, size) * layout.linePitch,
-      })
-      setFit(packed)
-    }
+// The posters' fonts load late. Re-measure once they are ready, so long names
+// are fitted with the real letters and not the fallback font.
+function useGraphicFonts() {
+  const [ready, setReady] = useState(0)
+  useEffect(() => {
     const fonts = typeof document !== 'undefined' && document.fonts
-    if (fonts?.load) {
-      Promise.all([
-        fonts.load(`120px ${DISPLAY}`),
-        fonts.load(`italic 80px ${ITALIC}`),
-      ]).then(layoutText)
-    } else {
-      layoutText()
-    }
-    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(layoutText) : null
-    observer?.observe(square)
+    if (!fonts?.load) return undefined
+    let cancel = false
+    Promise.all([fonts.load(`120px ${DISPLAY}`), fonts.load(`italic 80px ${ITALIC}`)])
+      .catch(() => null)
+      .then(() => {
+        if (!cancel) setReady(1)
+      })
     return () => {
       cancel = true
-      observer?.disconnect()
     }
-  }, [shown, fontFamily, scaleX, capFraction, box.w, box.h])
+  }, [])
+  return ready
+}
 
-  const cap = fit ? capHeight(fontFamily, fit.size) : 0
-  const gap = cap * (layout.linePitch - 1)
-
+// Words are drawn on the 1080 square by baseline, exactly like the downloaded
+// picture. Nothing is clipped: the size and the line breaks are chosen so the
+// words fit their box, however long the school name is.
+function GraphicWords({ box, text, fontFamily, scaleX, upper, capFraction, color }) {
+  const fontsReady = useGraphicFonts()
+  const packed = useMemo(
+    () => packGraphicWords(box, text, { fontFamily, scaleX, upper, capFraction }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [box, text, fontFamily, scaleX, upper, capFraction, fontsReady],
+  )
+  if (!packed) return null
   return (
-    <div
-      ref={ref}
-      className="absolute flex flex-col items-center justify-center overflow-hidden"
-      style={{
-        left: `${box.x * 100}%`,
-        top: `${box.y * 100}%`,
-        width: `${box.w * 100}%`,
-        height: `${box.h * 100}%`,
-      }}
+    <svg
+      className="absolute inset-0 h-full w-full"
+      viewBox={`0 0 ${GRAPHIC_SIDE} ${GRAPHIC_SIDE}`}
+      aria-hidden="true"
+      style={{ overflow: 'visible', pointerEvents: 'none' }}
     >
-      {(fit?.lines || []).map((line, index) => (
-        <div
-          key={`${line}-${index}`}
+      {packed.lines.map((line, index) => (
+        <text
+          key={`${line.text}-${index}`}
+          x={0}
+          y={0}
+          textAnchor="middle"
+          transform={`translate(${packed.cx} ${line.y}) scale(${scaleX} 1)`}
+          fill={color}
           style={{
-            color,
             fontFamily,
             fontStyle: fontFamily === ITALIC ? 'italic' : 'normal',
-            fontSize: `${fit.size}px`,
-            lineHeight: 1,
-            whiteSpace: 'nowrap',
-            transform: `scaleX(${scaleX})`,
-            marginBottom: index === fit.lines.length - 1 ? 0 : `${gap}px`,
+            fontSize: `${packed.size}px`,
+            whiteSpace: 'pre',
           }}
         >
-          {line}
-        </div>
+          {line.text}
+        </text>
       ))}
-    </div>
+    </svg>
   )
 }
 
@@ -124,6 +80,7 @@ function logoStyle(box) {
 
 // Tab's square, with only the school logo and the words that change per school.
 export default function MonthGraphicArt({ school, graphic, month, year }) {
+  const fontsReady = useGraphicFonts()
   const top = graphic?.kind === 'top10'
   const rank = Math.round(Number(graphic?.rank))
   const background = top
@@ -131,6 +88,19 @@ export default function MonthGraphicArt({ school, graphic, month, year }) {
     : asset('graphics/perfect-platoon-blank.jpg')
   const schoolName = school?.name || ''
   const platoon = graphic?.classLabel || graphic?.className || ''
+  const hasLogo = Boolean(school?.logo)
+  const nameBox = useMemo(() => {
+    // fontsReady repeats the fit after Bebas and Montserrat replace the fallback.
+    if (typeof fontsReady !== 'number') return layout.top.name
+    return graphicNameBox(
+      top ? 'top10' : 'platoon',
+      schoolName,
+      top
+        ? { fontFamily: DISPLAY, scaleX: layout.displayScaleX, upper: true, capFraction: layout.top.cap }
+        : { fontFamily: ITALIC, scaleX: layout.italicScaleX, upper: false, capFraction: layout.platoon.nameCap },
+      hasLogo,
+    )
+  }, [top, schoolName, hasLogo, fontsReady])
   const label = top
     ? `${schoolName}, Top 10 school`
     : `${schoolName} ${platoon}`.trim()
@@ -142,7 +112,7 @@ export default function MonthGraphicArt({ school, graphic, month, year }) {
       ) : null}
       {top ? (
         <GraphicWords
-          box={layout.top.name}
+          box={nameBox}
           text={schoolName}
           fontFamily={DISPLAY}
           scaleX={layout.displayScaleX}
@@ -162,7 +132,7 @@ export default function MonthGraphicArt({ school, graphic, month, year }) {
             color={layout.navy}
           />
           <GraphicWords
-            box={layout.platoon.name}
+            box={nameBox}
             text={schoolName}
             fontFamily={ITALIC}
             scaleX={layout.italicScaleX}
