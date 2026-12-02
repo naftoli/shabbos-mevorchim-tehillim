@@ -177,3 +177,132 @@ test('the public page source does not mention WhatsApp or a school number', () =
   assert.equal(demoSrc.includes('1718555'), false)
   assert.equal(apiSrc.includes('platoonGraphicsOfficeDemo'), false)
 })
+
+function noteBox() {
+  let note = ''
+  const history = []
+  const setNote = (value) => {
+    note = typeof value === 'function' ? value(note) : value
+    history.push(note)
+  }
+  return {
+    get note() { return note },
+    history,
+    setNote,
+  }
+}
+
+test('the public Downloading line clears when the graphic finishes or fails', async () => {
+  const school = { name: 'Yeshivas Tomchei (Sample)' }
+  const graphic = { id: 'g1', classLabel: 'Kitah Alef', className: '1-A' }
+  const period = { month: 'Kislev', year: 5787 }
+
+  let release
+  const pending = noteBox()
+  const running = graphics.runPublicGraphicDownload({
+    school,
+    graphic,
+    ...period,
+    setNote: pending.setNote,
+    buildPoster: () => new Promise((resolve) => { release = () => resolve(true) }),
+  })
+  assert.deepEqual(pending.history, ['Downloading Yeshivas Tomchei (Sample).'])
+  release()
+  await running
+  assert.deepEqual(pending.history, ['Downloading Yeshivas Tomchei (Sample).', ''])
+  assert.equal(pending.note, '')
+
+  const failed = noteBox()
+  await graphics.runPublicGraphicDownload({
+    school,
+    graphic,
+    ...period,
+    setNote: failed.setNote,
+    buildPoster: async () => { throw new Error('canvas failed') },
+  })
+  assert.deepEqual(failed.history, ['Downloading Yeshivas Tomchei (Sample).', ''])
+
+  const unposted = noteBox()
+  await graphics.runPublicGraphicDownload({
+    school,
+    graphic,
+    ...period,
+    setNote: unposted.setNote,
+    buildPoster: async () => false,
+  })
+  assert.deepEqual(unposted.history, [
+    'Downloading Yeshivas Tomchei (Sample).',
+    'This graphic has not been posted yet.',
+  ])
+
+  const posted = noteBox()
+  let saved = null
+  await graphics.runPublicGraphicDownload({
+    school,
+    graphic: { ...graphic, fileUrl: '/files/a.png' },
+    ...period,
+    setNote: posted.setNote,
+    downloadFile: (url, name) => { saved = { url, name } },
+  })
+  assert.equal(saved.url, '/files/a.png')
+  assert.match(saved.name, /kitah-alef/)
+  assert.deepEqual(posted.history, ['Downloading Yeshivas Tomchei (Sample), Kitah Alef.', ''])
+
+  const postedFail = noteBox()
+  await graphics.runPublicGraphicDownload({
+    school,
+    graphic: { fileUrl: '/files/a.png' },
+    ...period,
+    setNote: postedFail.setNote,
+    downloadFile: () => { throw new Error('blocked') },
+  })
+  assert.deepEqual(postedFail.history, ['Downloading Yeshivas Tomchei (Sample), Top 10 School.', ''])
+
+  const shared = noteBox()
+  let finishShare
+  const shareRace = graphics.runPublicGraphicDownload({
+    school,
+    graphic,
+    ...period,
+    setNote: shared.setNote,
+    buildPoster: () => new Promise((resolve) => { finishShare = resolve }),
+  })
+  shared.setNote('Link copied.')
+  finishShare(true)
+  await shareRace
+  assert.equal(shared.note, 'Link copied.')
+
+  let current = 1
+  const overlap = noteBox()
+  let finishOld
+  let finishNew
+  const older = graphics.runPublicGraphicDownload({
+    school,
+    graphic,
+    ...period,
+    setNote: overlap.setNote,
+    buildPoster: () => new Promise((resolve) => { finishOld = resolve }),
+    isCurrent: () => current === 1,
+  })
+  current = 2
+  const newer = graphics.runPublicGraphicDownload({
+    school,
+    graphic: { id: 'g2', classLabel: 'Kitah Beis' },
+    ...period,
+    setNote: overlap.setNote,
+    buildPoster: () => new Promise((resolve) => { finishNew = resolve }),
+    isCurrent: () => current === 2,
+  })
+  assert.equal(overlap.note, 'Downloading Yeshivas Tomchei (Sample).')
+  finishOld(true)
+  await older
+  assert.equal(overlap.note, 'Downloading Yeshivas Tomchei (Sample).')
+  finishNew(true)
+  await newer
+  assert.equal(overlap.note, '')
+
+  const page = readFileSync(new URL('../../src/pages/PlatoonGraphics.jsx', import.meta.url), 'utf8')
+  assert.match(page, /runPublicGraphicDownload/)
+  assert.match(page, /action === 'download' \? 'Download started\.' : action === 'copy-link' \? 'Link copied\.' : 'Share sheet opened\.'/)
+  assert.match(page, /Could not share\. Use Download instead\./)
+})
