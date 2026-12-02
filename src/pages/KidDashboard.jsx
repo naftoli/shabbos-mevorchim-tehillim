@@ -35,6 +35,7 @@ import ClassName from '@/components/ClassName.jsx'
 import { ladderAdvice } from '@/lib/ladderAdvice.js'
 import { IconImg, Pending } from '@/components/campaignBits.jsx'
 import PerfectPlatoonBanner from '@/components/PerfectPlatoonBanner.jsx'
+import SoldierSignOut from '@/components/SoldierSignOut.jsx'
 
 // Shared ladder glyph (gold on navy). Module-scope so it keeps a stable
 // component identity across renders.
@@ -63,7 +64,7 @@ function LadderGlyph(props) {
 }
 
 export default function KidDashboard() {
-  const { kid, logoutKid, changeLadder } = useAuth()
+  const { kid, changeLadder } = useAuth()
   const navigate = useNavigate()
   const { data: progress, loading: progressLoading, error: progressError, reload: reloadProgress } = useLiveData(
     () => {
@@ -144,7 +145,7 @@ export default function KidDashboard() {
         </PageHero>
         <div className="mx-auto max-w-2xl px-4 py-10 text-center sm:px-6">
           {progressError ? <Button variant="navy" onClick={reloadProgress}>Try again</Button> : null}
-          {!progressLoading && !progressError ? <Button variant="ghost" onClick={logoutKid}>Sign out</Button> : null}
+          {!progressLoading && !progressError ? <SoldierSignOut variant="ghost" /> : null}
         </div>
       </>
     )
@@ -297,7 +298,7 @@ export default function KidDashboard() {
         <div className="mx-auto max-w-5xl px-4 py-7 sm:px-6">
           <div className="flex items-center justify-between gap-3">
             <p className="font-display text-[13px] font-semibold uppercase tracking-[0.1em] text-gold sm:text-[15px]">My Tehillim · this year</p>
-            <button onClick={logoutKid} className="min-h-11 rounded-full border border-white/30 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-white/10 sm:min-h-0">Sign out</button>
+            <SoldierSignOut className="min-h-11 rounded-full border border-white/30 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-white/10 sm:min-h-0" />
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-4">
             {/* On a phone the ladder sits on its own line so the name isn't squeezed into a few letters. */}
