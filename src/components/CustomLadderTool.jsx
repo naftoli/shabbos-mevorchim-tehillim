@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Card, Button, Input } from '@/components/ui.jsx'
 import LadderBreakdownTable from '@/components/LadderBreakdownTable.jsx'
 import { useLiveData } from '@/lib/useLiveData.js'
@@ -11,12 +11,13 @@ import {
 } from '@/lib/customLadder.js'
 import { listCustomLadderSoldiers, setCustomLadder, removeCustomLadder } from '@/services/api.js'
 import { useCampaignClock } from '@/lib/useCampaignClock.js'
+import { holdAdminShareNote } from '@/lib/platoonGraphics.js'
 import { formatClassName } from '@/lib/formatClassName.js'
 
 // Admin: pick one soldier, then "Finish [N] kapitlach by [grade]".
 // The grid is calculated from the ladders and anchored at the soldier's
 // current quota so it never drops. A one-month override still wins later.
-export default function CustomLadderTool({ schoolId }) {
+export default function CustomLadderTool({ schoolId, monthPick = 0 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [kidId, setKidId] = useState('')
@@ -25,7 +26,12 @@ export default function CustomLadderTool({ schoolId }) {
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState(null)
-  const { year } = useCampaignClock()
+  const noteRun = useRef(0)
+  const cancelNote = useRef(() => {})
+  const { year, currentMonth } = useCampaignClock()
+  const periodKey = `${year}|${currentMonth}`
+  const selectionKey = `${periodKey}|${schoolId || ''}|${kidId}|${monthPick}`
+  const seenSelection = useRef(selectionKey)
   const { data, error, reload } = useLiveData(
     () => (open && schoolId ? listCustomLadderSoldiers(schoolId) : Promise.resolve(null)),
     [open, schoolId],
@@ -50,9 +56,52 @@ export default function CustomLadderTool({ schoolId }) {
     return [...map.entries()]
   }, [filtered])
 
-  function pick(soldier) {
-    setKidId(soldier.id)
+  function clearNote() {
+    noteRun.current += 1
+    cancelNote.current()
+    cancelNote.current = () => {}
     setNote(null)
+  }
+
+  function startNote() {
+    clearNote()
+    return noteRun.current
+  }
+
+  function showSavedNote(run, next) {
+    if (run !== noteRun.current) return
+    cancelNote.current()
+    cancelNote.current = holdAdminShareNote({
+      setNote: (value) => {
+        if (typeof value === 'function') {
+          setNote((current) => {
+            if (!current || current.text !== next.text) return current
+            const resolved = value(next.text)
+            return resolved === next.text ? current : null
+          })
+          return
+        }
+        setNote(value ? next : null)
+      },
+      message: next.text,
+      isCurrent: () => run === noteRun.current,
+    })
+  }
+
+  useEffect(() => () => cancelNote.current(), [])
+
+  useEffect(() => {
+    if (seenSelection.current === selectionKey) return
+    seenSelection.current = selectionKey
+    noteRun.current += 1
+    cancelNote.current()
+    cancelNote.current = () => {}
+    setNote(null)
+  }, [selectionKey])
+
+  function pick(soldier) {
+    clearNote()
+    setKidId(soldier.id)
     const custom = soldier.customLadder
     setTarget(String(Math.min(custom?.targetKapitlach || 150, MAX_TARGET_KAPITLACH)))
     setFinishGrade(custom?.finishGrade || (soldier.ladder ? String(soldier.ladder) : '8'))
@@ -82,8 +131,8 @@ export default function CustomLadderTool({ schoolId }) {
 
   async function save() {
     if (!kid || !preview) return
+    const run = startNote()
     setBusy(true)
-    setNote(null)
     try {
       await setCustomLadder({
         kidId: kid.id,
@@ -91,9 +140,10 @@ export default function CustomLadderTool({ schoolId }) {
         finishGrade: preview.finishGrade,
         reason,
       })
-      setNote({ kind: 'ok', text: `Saved. ${kid.name} finishes ${preview.targetKapitlach} kapitlach by ${preview.finishLabel}.` })
+      showSavedNote(run, { kind: 'ok', text: `Saved. ${kid.name} finishes ${preview.targetKapitlach} kapitlach by ${preview.finishLabel}.` })
       reload()
     } catch (e) {
+      if (run !== noteRun.current) return
       setNote({ kind: 'warn', text: e?.message || 'Could not save the custom ladder.' })
     } finally {
       setBusy(false)
@@ -103,7 +153,7 @@ export default function CustomLadderTool({ schoolId }) {
   async function remove() {
     if (!kid) return
     setBusy(true)
-    setNote(null)
+    clearNote()
     try {
       await removeCustomLadder({ kidId: kid.id })
       setNote({ kind: 'ok', text: `Removed. ${kid.name} is back on the normal ladder.` })
