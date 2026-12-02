@@ -225,6 +225,14 @@ function rowsFromState(state) {
   return { hidden: state.hidden, classes, children }
 }
 
+// 16px lines in "Ladders for this school". On and "Same as school" are fixed
+// columns so they line up, with 2.5rem (40px) before the second label. The
+// name column shrinks and wraps. Below the sm breakpoint the row wraps too,
+// so a 360px screen never clips a long name or label.
+const SCOPE_META = 'text-base leading-5'
+const SCOPE_ROW = 'flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-3.5 text-sm sm:grid sm:grid-cols-[minmax(0,1fr)_4.5rem_12rem] sm:gap-x-0 sm:gap-y-0'
+const SCOPE_CLASS_ROW = `${SCOPE_ROW} sm:min-h-[70px]`
+
 // Names come from the staff platoon roll. The ladder payload itself has ids only.
 function ClassLadderKids({ classId, ladder, classOn, childMaps, onToggle, onClear }) {
   const { data, loading, error, reload } = useLiveData(() => getPlatoonReport(classId), [classId])
@@ -246,23 +254,24 @@ function ClassLadderKids({ classId, ladder, classOn, childMaps, onToggle, onClea
         const explicit = childMaps[key]?.ladders?.[ladder]
         const on = explicit === true || explicit === false ? explicit : classOn
         return (
-          <li key={key} className="flex flex-wrap items-center gap-3 border-t border-line px-3 py-2 text-sm first:border-t-0">
-            <label className="flex min-h-11 min-w-0 flex-1 items-center gap-3">
+          <li key={key} className={`border-t border-line first:border-t-0 ${SCOPE_ROW}`}>
+            <label className="flex min-h-11 w-full min-w-0 items-center gap-3 sm:min-h-0 sm:w-auto">
               <input
                 type="checkbox"
+                className="size-4 shrink-0"
                 checked={on}
                 onChange={() => onToggle(key, classId)}
                 aria-label={`Ladder ${ladder} for ${kid.name}`}
               />
-              <span className="min-w-0 font-semibold text-navy"><bdi dir="auto">{kid.name}</bdi></span>
+              <span className="min-w-0 break-words font-semibold text-navy"><bdi dir="auto">{kid.name}</bdi></span>
             </label>
-            <span className={`text-xs font-bold uppercase ${on ? 'text-green' : 'text-muted'}`}>{on ? 'On' : 'Off'}</span>
+            <span className={`shrink-0 font-bold uppercase sm:w-[4.5rem] sm:pl-6 ${on ? 'text-green' : 'text-muted'} ${SCOPE_META}`}>{on ? 'On' : 'Off'}</span>
             {explicit === true || explicit === false ? (
-              <button type="button" className="min-h-11 text-xs font-semibold text-blue underline sm:min-h-0" onClick={() => onClear(key, ladder)}>
+              <button type="button" className={`min-h-11 min-w-0 break-words text-left font-semibold text-blue underline sm:min-h-0 sm:pl-10 ${SCOPE_META}`} onClick={() => onClear(key, ladder)}>
                 Use class setting
               </button>
             ) : (
-              <span className="text-xs text-muted">Same as class</span>
+              <span className={`min-w-0 break-words text-muted sm:pl-10 ${SCOPE_META}`}>Same as class</span>
             )}
           </li>
         )
@@ -393,12 +402,12 @@ function LadderScopeEditor({ schoolId, settings, onSaved }) {
               role="option"
               aria-selected={selected}
               onClick={() => setLadder(n)}
-              className={`min-h-11 rounded-xl border px-3 py-2 text-left text-sm ${
+              className={`min-h-11 min-w-0 rounded-xl border px-3 py-2 text-left text-sm ${
                 selected ? 'border-transparent bg-navy text-white' : 'border-line bg-[#eef4ff] text-navy'
               }`}
             >
-              <span className="block font-semibold">Ladder {n}</span>
-              <span className={`text-xs font-bold uppercase ${selected ? 'text-white/80' : on ? 'text-green' : 'text-muted'}`}>
+              <span className="block break-words font-semibold">Ladder {n}</span>
+              <span className={`block break-words font-bold uppercase ${SCOPE_META} ${selected ? 'text-white/80' : on ? 'text-green' : 'text-muted'}`}>
                 School {on ? 'on' : 'off'}
               </span>
             </button>
@@ -407,13 +416,15 @@ function LadderScopeEditor({ schoolId, settings, onSaved }) {
       </div>
 
       <div className="mt-4 rounded-xl border border-line">
-        <label className="flex min-h-11 items-center gap-3 px-3 py-2 text-sm">
-          <input type="checkbox" checked={schoolOn} onChange={toggleSchool} aria-label={`Ladder ${ladder} for the whole school`} />
-          <span className="font-semibold text-navy">
-            Whole school
-            <span className="mt-0.5 block font-normal text-muted">finish training by {GRADE_LABEL[String(finishGrade(ladder))]} grade</span>
+        <label className={SCOPE_ROW}>
+          <span className="flex min-w-0 flex-1 items-center gap-3">
+            <input type="checkbox" className="size-4 shrink-0" checked={schoolOn} onChange={toggleSchool} aria-label={`Ladder ${ladder} for the whole school`} />
+            <span className="min-w-0 font-semibold text-navy">
+              Whole school
+              <span className={`mt-0.5 block break-words font-normal text-muted ${SCOPE_META}`}>finish training by {GRADE_LABEL[String(finishGrade(ladder))]} grade</span>
+            </span>
           </span>
-          <span className={`ml-auto text-xs font-bold uppercase ${schoolOn ? 'text-green' : 'text-muted'}`}>{schoolOn ? 'On' : 'Off'}</span>
+          <span className={`shrink-0 font-bold uppercase sm:w-[4.5rem] sm:pl-6 ${schoolOn ? 'text-green' : 'text-muted'} ${SCOPE_META}`}>{schoolOn ? 'On' : 'Off'}</span>
         </label>
 
         {classes.length ? (
@@ -425,31 +436,32 @@ function LadderScopeEditor({ schoolId, settings, onSaved }) {
               const open = openClass === key
               return (
                 <li key={key} className="border-t border-line first:border-t-0">
-                  <div className="flex flex-wrap items-center gap-3 bg-track/40 px-3 py-3.5 text-sm">
+                  <div className={`bg-track/40 ${SCOPE_CLASS_ROW}`}>
                     <button
                       type="button"
-                      className="min-h-11 min-w-0 flex-1 text-left font-semibold text-navy sm:min-h-0"
+                      className="min-h-11 w-full min-w-0 break-words text-left font-semibold text-navy sm:min-h-0 sm:w-auto"
                       aria-expanded={open}
                       onClick={() => setOpenClass(open ? null : key)}
                     >
-                      <bdi dir="auto">{formatClassName(cls.name)}</bdi>
-                      <span className="mt-0.5 block text-xs font-semibold text-muted">{open ? 'Hide children' : 'Show children'}</span>
+                      <bdi className="break-words" dir="auto">{formatClassName(cls.name)}</bdi>
+                      <span className={`mt-0.5 block break-words font-semibold text-muted ${SCOPE_META}`}>{open ? 'Hide children' : 'Show children'}</span>
                     </button>
-                    <label className="flex min-h-11 items-center gap-2">
+                    <label className="flex min-h-11 shrink-0 items-center gap-2 sm:min-h-0 sm:w-[4.5rem]">
                       <input
                         type="checkbox"
+                        className="size-4 shrink-0"
                         checked={on}
                         onChange={() => toggleClass(cls.id)}
                         aria-label={`Ladder ${ladder} for ${formatClassName(cls.name)}`}
                       />
-                      <span className={`text-xs font-bold uppercase ${on ? 'text-green' : 'text-muted'}`}>{on ? 'On' : 'Off'}</span>
+                      <span className={`font-bold uppercase ${on ? 'text-green' : 'text-muted'} ${SCOPE_META}`}>{on ? 'On' : 'Off'}</span>
                     </label>
                     {explicit === true || explicit === false ? (
-                      <button type="button" className="min-h-11 text-xs font-semibold text-blue underline sm:min-h-0" onClick={() => clearClass(cls.id)}>
+                      <button type="button" className={`min-h-11 min-w-0 break-words text-left font-semibold text-blue underline sm:min-h-0 sm:pl-10 ${SCOPE_META}`} onClick={() => clearClass(cls.id)}>
                         Use school setting
                       </button>
                     ) : (
-                      <span className="text-xs text-muted">Same as school</span>
+                      <span className={`min-w-0 break-words text-muted sm:pl-10 ${SCOPE_META}`}>Same as school</span>
                     )}
                   </div>
                   {open ? (
