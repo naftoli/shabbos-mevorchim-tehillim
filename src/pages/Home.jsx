@@ -150,15 +150,14 @@ function SchoolCard({ s, color, rank, period }) {
 
 // Months, with each data-backed holiday (from the campaign's holidayMonths)
 // slotted in right after Tishrei — the occasion it follows on the calendar.
-function RunningTotalCard({ label, emoji, value, loading, open, onToggle, rows, rowName, rowsLoading }) {
+function RunningTotalCard({ label, value, loading, open, onToggle, rows, rowName, rowsLoading }) {
   return (
-    <Card className="relative overflow-hidden p-5 sm:p-6">
-      <span aria-hidden="true" className="pointer-events-none absolute -right-3 -bottom-4 select-none text-[86px] leading-none opacity-[0.07]">{emoji}</span>
+    <Card className="p-5 sm:p-6">
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="relative flex w-full items-center gap-4 text-left"
+        className="flex w-full items-center gap-3 text-start sm:gap-4"
       >
         <span className="h-11 w-1.5 flex-none rounded-full" style={{ background: 'var(--grad-cta-green)' }} />
         <span className="min-w-0 flex-1">
@@ -167,16 +166,21 @@ function RunningTotalCard({ label, emoji, value, loading, open, onToggle, rows, 
           </span>
           <span className="mt-1.5 block text-sm font-semibold uppercase tracking-wide text-green">{label}</span>
         </span>
-        <span className="flex-none text-sm font-semibold text-green">{open ? 'Close' : 'Open'}</span>
+        <span className="btn btn-o shrink-0 !min-h-11 !px-3.5 !py-2 !text-base sm:!min-h-10">
+          {open ? 'Close' : 'Open'}
+          <svg viewBox="0 0 12 12" className={`h-4 w-4 flex-none ${open ? 'rotate-90' : 'rtl:rotate-180'}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 2l4 4-4 4" />
+          </svg>
+        </span>
       </button>
       {open ? (
-        <ul className="relative mt-4 space-y-2 border-t border-line pt-3">
+        <ul className="mt-4 space-y-2 border-t border-line pt-3">
           {rowsLoading && !rows ? (
             <li className="text-sm text-muted">Getting the breakdown…</li>
           ) : rows?.length ? rows.map((row) => (
             <li key={rowName(row)} className="flex items-baseline justify-between gap-3 text-sm">
               <span className={`font-semibold text-navy ${row.month ? 'font-heb text-base' : 'font-display'}`}>{rowName(row)}</span>
-              <span className="text-right tabular-nums text-navy">
+              <span dir="ltr" className="text-end tabular-nums text-navy">
                 {fmt(row.kapitlach)} kapitlach · {fmt(row.minutes)} minutes
               </span>
             </li>
@@ -330,7 +334,6 @@ export default function Home() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <RunningTotalCard
             label="this year"
-            emoji="📖"
             value={totals?.thisYear}
             loading={totalsLoading}
             open={openTotal === 'year'}
@@ -341,7 +344,6 @@ export default function Home() {
           />
           <RunningTotalCard
             label="Since 5778"
-            emoji="🌍"
             value={totals?.allTime}
             loading={totalsLoading}
             open={openTotal === 'all'}
