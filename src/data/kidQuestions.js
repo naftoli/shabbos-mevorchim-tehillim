@@ -447,7 +447,7 @@ export const TOPICS = [
     "items": [
       {
         "q": "What are the minutes?",
-        "also": "What's my minute quota?",
+        "also": "What's my minute quota? / What is my minutes quota? / What's my minutes quota? / How many minutes do I need?",
         "a": "Your minute quota this month is {minutesQuota} minutes. After Shabbos Mevorchim, put in the kapitlach you said and the minutes you said.",
         "data": "`thisMonth.minutesQuota`, `thisMonth.minutesSaid`",
         "f": [

@@ -139,6 +139,8 @@ test('My Tehillim Training points at the card and uses its own progress line', (
     'what is training',
     'the training',
     'my training please',
+    'show my tehillim training',
+    'show me my training',
   ]
   for (const ask of asks) {
     const found = answerQuestion(ask, soldier)
@@ -249,6 +251,18 @@ test('my page questions use the existing sheet answer, including a couple of wor
   same('When is the next Shabbos Mevorchim?', 'When is the next Shabbos Mevorchim?')
   same('What happens if I miss a month?', 'Do I lose my medals if I miss?')
   same('What if I miss a month?', 'Do I lose my medals if I miss?')
+  same('What is my minutes quota?', "What's my minute quota?")
+  same("What's my minutes quota?", "What's my minute quota?")
+  same('How many minutes do I need?', "What's my minute quota?")
+  assert.equal(answerQuestion('What is my minutes quota?', soldier).reply, 'Your minute quota this month is 15 minutes. After Shabbos Mevorchim, put in the kapitlach you said and the minutes you said.')
+  assert.equal(answerQuestion('What school am I in?', soldier).reply, 'Your school is Demo School. Your class is Grade 4a.')
+  assert.equal(answerQuestion('what is my school', soldier).reply, 'Your school is Demo School. Your class is Grade 4a.')
+  assert.equal(answerQuestion('which base am I in', soldier).reply, 'Your school is Demo School. Your class is Grade 4a.')
+  const rank = answerQuestion("What's my school's rank?", {
+    ...soldier,
+    social: { ...soldier.social, schoolRank: 5, totalSchools: 40 },
+  })
+  assert.match(rank.reply, /ranks number 5 of 40/)
   assert.equal(answerQuestion('What is a ladder?', soldier).reply.startsWith('A ladder is your training plan.'), true)
   assert.equal(answerQuestion('How do I count my minutes?', soldier).reply, COUNSELOR)
   assert.equal(answerQuestion('How many kapitlach are there?', soldier).reply.includes('150 kapitlach'), true)
