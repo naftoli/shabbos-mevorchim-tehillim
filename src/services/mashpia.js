@@ -2,20 +2,17 @@
 // facade. Modeled on Mivtza Lulav's src/services/mashpia.js: signed bearer
 // tokens over the existing Mashpia roster, served from /shabbos-mevorchim-
 // tehillim/api (see api/README.md).
-//
-// Only the endpoints the facade has been wired to live so far are implemented
-// here. The rest of services/api.js still runs on the demo roster; each
-// function flips to its mashpia.* twin as it is wired, the Lulav pattern.
+
+import { TOKEN_KEYS, loadBearer, saveBearer, clearRoleStorage } from '@/lib/authSession.js'
 
 // import.meta.env is injected by Vite in the app; guard it so the module also
 // loads under plain Node (the test harness), where it is undefined.
 const BASE_URL = (import.meta.env && import.meta.env.BASE_URL) || '/shabbos-mevorchim-tehillim/'
 const BASE = `${BASE_URL}api`.replace(/\/$/, '')
 
-// One token slot per role: a soldier and an admin can be signed in at once on a
-// shared classroom computer, and the API types every token, so a single slot
-// would let the second login break the first role's screens with 403s.
-const TOKEN_KEYS = { kid: 'wwtc_token_kid', admin: 'wwtc_token_admin' }
+// The API types every token, so each role has its own slot. A sign-in keeps
+// only one of them: soldier, staff, and a parent handoff (also a soldier)
+// clear the other slot on success.
 const memoryTokens = { kid: null, admin: null }
 const listeners = new Set()
 let timer = null
@@ -26,33 +23,34 @@ export function getKidToken() {
 
 function readToken(role) {
   try {
-    const saved = JSON.parse(localStorage.getItem(TOKEN_KEYS[role]) || 'null')
-    if (saved?.token && saved.expiresAt > Date.now()) return saved.token
-    localStorage.removeItem(TOKEN_KEYS[role])
+    const token = loadBearer(TOKEN_KEYS[role])
+    if (token) {
+      memoryTokens[role] = token
+      return token
+    }
   } catch { /* blocked storage */ }
   return memoryTokens[role]
 }
 
 export function saveToken(role, token, expiresIn) {
   memoryTokens[role] = token
-  try {
-    localStorage.setItem(TOKEN_KEYS[role], JSON.stringify({
-      token,
-      expiresAt: Date.now() + Number(expiresIn || 0) * 1000,
-    }))
-  } catch { /* in-memory requests still work until reload */ }
+  try { saveBearer(TOKEN_KEYS[role], token, expiresIn) } catch { /* in-memory requests still work until reload */ }
 }
 
 function clearToken(role) {
   memoryTokens[role] = null
-  try { localStorage.removeItem(TOKEN_KEYS[role]) } catch { /* noop */ }
+  try { clearRoleStorage(role) } catch { /* noop */ }
 }
 
-// Called when a token expires under us, and by the facade on logout. The event
-// names the role so the other one's session survives.
+// Logout, a 401, or the other role signing in. The event names the role so
+// the page can drop that session. Signing in clears the opposite role on purpose.
 export function endSession(role) {
   clearToken(role)
   window.dispatchEvent(new CustomEvent('wwtc-auth-expired', { detail: { role } }))
+}
+
+function releaseOtherRole(role) {
+  endSession(role === 'kid' ? 'admin' : 'kid')
 }
 
 function emit() {
@@ -88,15 +86,18 @@ async function req(path, { method = 'GET', body, as = null } = {}) {
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   // Any 401 on a request that was meant to be authenticated (`as` is set) ends
-  // the session, even when no token went out: the 30-day session record outlives
-  // the 12-hour bearer token, so after a token expires readToken() returns null
-  // and we'd send a tokenless request. Without this, that 401 left the soldier
-  // stranded on "Couldn't load your Tehillim" — session still live, so no bounce
-  // to login, and Try again just 401s again. Clearing here redirects to /login.
+  // the session, even when no token went out. The page session can outlive a
+  // bearer (clock skew, or the token was already dropped), and a tokenless 401
+  // used to leave the soldier on "Couldn't load your Tehillim" — session still
+  // live, so no bounce to login, and Try again just 401s again.
   if (response.status === 401 && as) endSession(as)
   const payload = await response.json().catch(() => undefined)
   if (!response.ok) {
-    throw new Error(payload?.error || `Request failed (${response.status}).`)
+    const error = new Error(payload?.error || `Request failed (${response.status}).`)
+    error.status = response.status
+    error.code = payload?.code
+    error.threshold = payload?.threshold
+    throw error
   }
   // A 2xx with an unparseable (e.g. empty) body means the server died after its
   // headers went out; surface it as a clear error rather than returning null and
@@ -123,6 +124,7 @@ export async function verifyKid(serial, dob) {
       body: { serial, dob },
     })
     saveToken('kid', token, expiresIn)
+    releaseOtherRole('kid')
     return soldier
   } catch (error) {
     // A bad serial/dob is a "no match", not an error to surface.
@@ -141,6 +143,7 @@ export async function verifyKidHandoff(code) {
     body: { code },
   })
   saveToken('kid', token, expiresIn)
+  releaseOtherRole('kid')
   return soldier
 }
 
@@ -151,6 +154,7 @@ export async function verifyAdmin(username, password) {
       body: { username, password },
     })
     saveToken('admin', token, expiresIn)
+    releaseOtherRole('admin')
     return admin
   } catch (error) {
     if (/username or password/i.test(error.message)) return null
@@ -169,7 +173,7 @@ function periodQuery(period) {
   return text ? `?${text}` : ''
 }
 
-export const getSchool = (id) => req(`/schools/${id}`)
+export const getSchool = (id, period) => req(`/schools/${id}${periodQuery(period)}`)
 export const getGlobalStats = (period) => req(`/stats${periodQuery(period)}`)
 export const getSchools = (period) => req(`/schools${periodQuery(period)}`).then((r) => r.schools || [])
 export const getPerfectPlatoons = (period) => req(`/perfect-platoons${periodQuery(period)}`).then((r) => r.platoons || [])
@@ -191,6 +195,7 @@ export const getSoldierLeaderboard = (id, n = null) => {
   return req(`/schools/${id}/leaderboard${q}`).then((r) => r.soldiers || [])
 }
 export const getRunningTotals = () => req('/running-totals')
+export const getRunningTotalsBreakdown = () => req('/running-totals/breakdown')
 const monthQuery = (idx) => (idx === undefined || idx === null ? '' : `?monthIdx=${idx}`)
 function reportQuery(monthIdx, period) {
   if (period?.year || period?.month) return periodQuery(period)
@@ -224,9 +229,13 @@ export const recordMonth = (kapitlach, minutes, extra = {}) =>
       kapitlach,
       minutes,
       ...(extra?.exceptionalConfirmed ? { exceptionalConfirmed: true } : {}),
+      ...(extra?.flagConfirmed ? { flagConfirmed: true } : {}),
     },
     as: 'kid',
   })
+export const getFlagQueue = () => req('/admin/flags', { as: 'admin' })
+export const reviewFlag = (id, action) =>
+  write(`/admin/flags/${id}/${action}`, { method: 'POST', as: 'admin' })
 export const setDedication = async ({ scope, schoolId, text, year, month }) => {
   const data = await write('/dedication', { method: 'PUT', body: { scope, schoolId, text, year, month }, as: 'admin' })
   return data?.dedication ?? null
@@ -243,3 +252,43 @@ export const adminSetLadder = ({ schoolId, classId = null, kidId = null, ladder 
 // Public. No bearer token: page copy only, never a session, serial, or password.
 export const translatePage = (targetLang, content) =>
   req('/translate', { method: 'POST', body: { targetLang, content } })
+
+export const getPublicPlatoonGraphics = (period) => req(`/platoon-graphics${periodQuery(period)}`)
+export const getOfficePlatoonGraphics = (period) => req(`/office/platoon-graphics${periodQuery(period)}`, { as: 'admin' })
+export const saveSchoolWhatsapp = (schoolId, whatsapp) =>
+  write('/office/platoon-graphics/contact', { method: 'PUT', body: { schoolId, whatsapp: whatsapp || '' }, as: 'admin' })
+export const markPlatoonGraphicsSent = ({ ids, sent }) =>
+  write('/office/platoon-graphics/sent', { method: 'POST', body: { ids, sent }, as: 'admin' })
+export const markSchoolGraphicsSent = (schoolId) =>
+  write('/office/platoon-graphics/sent', { method: 'POST', body: { schoolId, sent: true }, as: 'admin' })
+
+export const setSchoolYearStart = ({ schoolId, firstMonth }) =>
+  write('/admin/school-year', { method: 'PUT', body: { schoolId, firstMonth }, as: 'admin' })
+
+export const setSchoolYearPick = ({ schoolId, allowSchoolPick }) =>
+  write('/admin/school-year', { method: 'PUT', body: { schoolId, allowSchoolPick }, as: 'admin' })
+
+export const getSchoolLadders = (schoolId) =>
+  req(`/admin/school-ladders?schoolId=${encodeURIComponent(schoolId)}`, { as: 'admin' })
+
+export const setSchoolLadders = ({ schoolId, hidden, classes, children, sendScopes = false }) =>
+  write('/admin/school-ladders', {
+    method: 'PUT',
+    body: sendScopes ? { schoolId, hidden, classes: classes || [], children: children || [] } : { schoolId, hidden },
+    as: 'admin',
+  })
+
+export const overrideQuota = ({ kidId, year, month, reason }) =>
+  write('/admin/quota-override', { method: 'POST', body: { kidId, year, month, reason }, as: 'admin' })
+
+export const listCustomLadderSoldiers = (schoolId) =>
+  req(`/admin/custom-ladders?schoolId=${encodeURIComponent(schoolId)}`, { as: 'admin' })
+
+export const setCustomLadder = ({ kidId, targetKapitlach, finishGrade, reason }) =>
+  write('/admin/custom-ladder', { method: 'POST', body: { kidId, targetKapitlach, finishGrade, reason }, as: 'admin' })
+
+export const removeCustomLadder = ({ kidId }) =>
+  write('/admin/custom-ladder/remove', { method: 'POST', body: { kidId }, as: 'admin' })
+
+export const undoQuotaOverride = ({ kidId, year, month }) =>
+  write('/admin/quota-override/undo', { method: 'POST', body: { kidId, year, month }, as: 'admin' })

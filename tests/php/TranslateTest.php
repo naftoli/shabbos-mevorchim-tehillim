@@ -141,8 +141,10 @@ expect(preg_match('/\p{Hebrew}/u', $heroText) === 1, 'hero is Hebrew');
 $index = (string) file_get_contents(__DIR__ . '/../../api/index.php');
 expect(str_contains($index, "\$path === '/translate'"), 'POST /translate is registered');
 expect(str_contains($index, 'wwtcTranslateRequest(wwtcInput(), wwtcAiKey())'), 'the route uses the chat key');
-expect(str_contains($index, 'function wwtcGeneralAsk'), 'chat still calls Claude');
 expect(!str_contains($index, 'WWTC_TRANSLATE'), 'no new translation key');
+$chat = (string) file_get_contents(__DIR__ . '/../../api/routes/soldier.php');
+expect(str_contains($chat, 'function wwtcGeneralAsk'), 'chat still calls Claude');
+expect(str_contains($chat, 'api.anthropic.com'), 'chat still calls Claude');
 
 foreach (scandir($dir) ?: [] as $item) {
     if ($item === '.' || $item === '..') {

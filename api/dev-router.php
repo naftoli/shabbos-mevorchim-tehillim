@@ -18,6 +18,7 @@ ini_set('max_execution_time', '0');
 $_SERVER['HTTP_HOST'] = 'localhost';
 
 $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 // Translation does not need the Mashpia database. Answer it here so
 // `npm run dev:api` can try the buttons without class.shabbosMevorchim.php.
 // With no WWTC_AI_KEY this uses the built-in stub. Apache never loads this
@@ -25,6 +26,12 @@ $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 // until WWTC_AI_KEY is set, the same as POST /chat.
 if (preg_match('#/api/translate/?$#', (string) $uri)) {
     wwtcDevServeTranslate();
+    return true;
+}
+// Speaking does not need the Mashpia database. Handle it before bootstrap.
+if ($method === 'POST' && preg_match('#/api/speak$#', (string) $uri)) {
+    require __DIR__ . '/speak.php';
+    wwtcSpeakHttp();
     return true;
 }
 if (preg_match('#^/shabbos-mevorchim-tehillim/api(?:/|$)#', (string) $uri)) {

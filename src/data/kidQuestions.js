@@ -239,7 +239,7 @@ export const TOPICS = [
     "items": [
       {
         "q": "Which ladder am I on?",
-        "also": "What's my ladder? / What number am I?",
+        "also": "What's my ladder? / What number am I? / What ladder am I on? / Which ladder am I using? / What ladder am I on right now?",
         "a": "You're on ladder {ladder}. You're training to say the whole Sefer Tehillim by {finishTrainingByGrade} grade. One step every Shabbos Mevorchim!",
         "data": "`ladder`, `finishTrainingByGrade`",
         "f": [
@@ -403,11 +403,13 @@ export const TOPICS = [
       },
       {
         "q": "How many have I said?",
+        "also": "How many kapitlach did I say so far? / How many kapitlach have I said? / How many did I say already?",
         "a": "You said {kapitlachSaid} of {kapitlachQuota} kapitlach this month.",
         "data": "`thisMonth.kapitlachSaid`, `thisMonth.kapitlachQuota`",
         "f": [
           {
             "q": "How many are left?",
+            "also": "How many do I have left? / How many kapitlach are left? / How many more do I have to say?",
             "a": "Just {kapitlachQuota minus kapitlachSaid} more kapitlach to go!"
           },
           {
@@ -445,7 +447,7 @@ export const TOPICS = [
     "items": [
       {
         "q": "What are the minutes?",
-        "also": "What's my minute quota?",
+        "also": "What's my minute quota? / What is my minutes quota? / What's my minutes quota? / How many minutes do I need?",
         "a": "Your minute quota this month is {minutesQuota} minutes. After Shabbos Mevorchim, put in the kapitlach you said and the minutes you said.",
         "data": "`thisMonth.minutesQuota`, `thisMonth.minutesSaid`",
         "f": [
@@ -479,7 +481,7 @@ export const TOPICS = [
     "items": [
       {
         "q": "How do I put in my Tehillim?",
-        "also": "How do I report? / Where do I write it?",
+        "also": "How do I report? / Where do I write it? / Where do I type my kapitlach? / Where do I enter my kapitlach? / How do I save my minutes? / How do I save what I said?",
         "a": "Easy, {name}! On your page, type how many kapitlach and minutes you said in the boxes and tap Save. That's it! It counts for your class, your school and the whole army.",
         "f": [
           {
@@ -488,6 +490,7 @@ export const TOPICS = [
           },
           {
             "q": "I typed the wrong number",
+            "also": "I put in the wrong number / I entered the wrong number / How do I fix the number I put in?",
             "a": "No problem! Type the right number in the box and tap Save again."
           },
           {
@@ -607,6 +610,7 @@ export const TOPICS = [
       },
       {
         "q": "Do I lose my medals if I miss?",
+        "also": "What happens if I miss a month? / What if I miss a month? / What happens when I miss a month?",
         "a": "No! Your missions and medals stay. A missed month just doesn't get a mission.",
         "f": [
           {
@@ -642,6 +646,7 @@ export const TOPICS = [
       },
       {
         "q": "What medal do I have?",
+        "also": "What medal am I up to? / Which medal am I on? / What medal have I earned?",
         "a": "You've earned the {medal.current} medal! You're just {missionsToNext} missions from {medal.next}.",
         "data": "`medal.current`, `medal.next`, `medal.missionsToNext`",
         "f": [
@@ -678,8 +683,9 @@ export const TOPICS = [
       },
       {
         "q": "What is My Tehillim Training?",
-        "a": "It shows every mission from Pre-1A all the way to 12th grade: every Shabbos Mevorchim, plus Rosh Hashana and Yom Kippur. You're at {missionsTotal} missions.",
-        "note": "That card counts 14 a grade, 182 in all. The Medals page counts to 95.",
+        "also": "My Tehillim Training / training / my training / tehillim training / Tell me about my training",
+        "a": "It's on your page under “My Tehillim Training.” Ladder {ladder} · every Shabbos Mevorchim, plus Rosh Hashana and Yom Kippur, through the grade this ladder finishes. {trainingEarned} earned · {trainingTotal} missions on this ladder",
+        "note": "The sentences after the pointer are the My Tehillim Training card's own lines. A custom ladder uses the card's custom line instead. A line is left out when the page does not have that ladder or tally.",
         "f": [
           {
             "q": "Do my missions from last year count?",
@@ -695,7 +701,7 @@ export const TOPICS = [
     "items": [
       {
         "q": "What's my class rank?",
-        "also": "Are we winning?",
+        "also": "Are we winning? / What place is my class in? / What place is my class? / Where does my class place?",
         "a": "Your class {className} is number {classRank} of {totalClasses} in {schoolName}. {needToPass} more soldiers finishing moves your class up!",
         "data": "`rank.className`, `rank.classRank`, `rank.totalClasses`, `rank.schoolName`, `rank.needToPass`. If `classRank` is 1: “Your class is in first place, amazing!”",
         "f": [
@@ -777,7 +783,7 @@ export const TOPICS = [
         "f": [
           {
             "q": "How many kapitlach has the whole army said?",
-            "a": "This month the army said {thisMonth} kapitlach, {thisYear} this year, and {allTime} all-time!"
+            "a": "This month the army said {thisMonth} kapitlach, {thisYear} this year, and {allTime} since 5778!"
           },
           {
             "q": "How many schools are in it?",
@@ -855,7 +861,7 @@ export const TOPICS = [
         "f": [
           {
             "q": "Why am I still logged in?",
-            "a": "This browser keeps you signed in for 30 days, until you tap Sign out."
+            "a": "You stay signed in while this page is open. Closing the page signs you out. You can also tap Sign out."
           },
           {
             "q": "My brother wants to use it",

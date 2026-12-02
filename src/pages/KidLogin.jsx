@@ -1,9 +1,19 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext.jsx'
 import { Band, Button, Card, Field, Input } from '@/components/ui.jsx'
 import { IS_DEMO } from '@/lib/liveMode.js'
 import { armVoice } from '@/lib/speech.js'
+import { VIRTUAL_COMMANDER_ENABLED } from '@/lib/virtualCommander.js'
+import {
+  applySoldierLogin,
+  eventTargetIsLoginField,
+  initialSoldierLogin,
+  isoToDisplay,
+  shouldFinishEntry,
+  soldierLoginError,
+  toISO,
+} from '@/lib/soldierLogin.js'
 import { demoKidCredentials } from '@/services/api.js'
 import { asset } from '@/lib/asset.js'
 
@@ -18,63 +28,146 @@ function InfoIcon({ className = '' }) {
   )
 }
 
-// Auto-format typed digits as MM/DD/YYYY so the numeric keypad can be used
-// (type="date" opens a date-picker instead of the keyboard).
-function formatDob(raw) {
-  const d = String(raw).replace(/\D/g, '').slice(0, 8)
-  let out = d.slice(0, 2)
-  if (d.length >= 3) out += '/' + d.slice(2, 4)
-  if (d.length >= 5) out += '/' + d.slice(4, 8)
-  return out
-}
-// MM/DD/YYYY -> YYYY-MM-DD (the stored/compared format). '' if incomplete/invalid.
-function toISO(display) {
-  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(display)
-  if (!m) return ''
-  const [, mm, dd, yyyy] = m
-  if (+mm < 1 || +mm > 12 || +dd < 1 || +dd > 31) return ''
-  return `${yyyy}-${mm}-${dd}`
-}
-const isoToDisplay = (iso) => {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '')
-  return m ? `${m[2]}/${m[3]}/${m[1]}` : ''
+function isPlainEditKey(e) {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.nativeEvent?.isComposing) return false
+  if (e.key === 'Tab' || e.key === 'Enter' || e.key === 'Unidentified' || e.key === 'Process') return false
+  if (e.key === 'Backspace' || e.key === 'Delete') return true
+  return e.key.length === 1
 }
 
 export default function KidLogin() {
   const { kid, loginKid } = useAuth()
   const navigate = useNavigate()
-  const [serial, setSerial] = useState('')
-  const [dob, setDob] = useState('')
-  const [error, setError] = useState('')
+  const [entry, setEntry] = useState(initialSoldierLogin)
+  const entryRef = useRef(entry)
+  const serialRef = useRef(null)
+  const dobRef = useRef(null)
+  const pointerOnFieldRef = useRef(false)
+  const pendingFresh = useRef(false)
+
+  // Drops the "this keystroke was already taken" flag after paint, so a
+  // key the browser never turns into a change still lets the next one through.
+  // It does not clear the serial number or the date of birth.
+  useEffect(() => {
+    pendingFresh.current = false
+  })
+
+  function put(next) {
+    entryRef.current = next
+    setEntry(next)
+    return next
+  }
 
   if (kid) return <Navigate to="/me" replace />
+
+  function startFresh(field, keystroke) {
+    if (!entryRef.current.sealed) return
+    pendingFresh.current = true
+    put(applySoldierLogin(entryRef.current, { type: 'fresh', field, keystroke }))
+  }
+
+  function onKeyDown(field) {
+    return (e) => {
+      if (!entryRef.current.sealed || !isPlainEditKey(e)) return
+      e.preventDefault()
+      const keystroke = e.key === 'Backspace' || e.key === 'Delete' ? '' : e.key
+      startFresh(field, keystroke)
+    }
+  }
+
+  function onBeforeInput(field) {
+    return (e) => {
+      if (!entryRef.current.sealed) return
+      const inputType = e.nativeEvent?.inputType || e.inputType || ''
+      const data = e.nativeEvent?.data ?? e.data
+      if (pendingFresh.current) {
+        if (typeof data === 'string' || inputType.startsWith('delete')) e.preventDefault()
+        return
+      }
+      if (inputType.startsWith('delete')) {
+        e.preventDefault()
+        startFresh(field, '')
+        return
+      }
+      if (typeof data !== 'string') return
+      e.preventDefault()
+      startFresh(field, data)
+    }
+  }
+
+  function onPaste(field) {
+    return (e) => {
+      if (!entryRef.current.sealed) return
+      e.preventDefault()
+      startFresh(field, e.clipboardData?.getData('text') ?? '')
+    }
+  }
+
+  function onChange(field) {
+    return (e) => {
+      if (pendingFresh.current) {
+        pendingFresh.current = false
+        return
+      }
+      put(applySoldierLogin(entryRef.current, { type: 'change', field, value: e.target.value }))
+    }
+  }
+
+  function onFormPointerDown(e) {
+    pointerOnFieldRef.current = eventTargetIsLoginField(e.target, serialRef.current, dobRef.current)
+  }
+
+  function onFormPointerUp() {
+    pointerOnFieldRef.current = false
+  }
+
+  function onFieldBlur(e) {
+    const finish = shouldFinishEntry({
+      relatedIsField: e.relatedTarget === serialRef.current || e.relatedTarget === dobRef.current,
+      pointerOnField: pointerOnFieldRef.current,
+    })
+    pointerOnFieldRef.current = false
+    if (!finish) return
+    put(applySoldierLogin(entryRef.current, { type: 'leave' }))
+  }
 
   async function submit(e) {
     e.preventDefault()
     // Unlock speech and the mic on this click, before login awaits. The
     // greeting is spoken a moment later, when the dashboard is up.
-    armVoice()
-    setError('')
-    const iso = toISO(dob)
-    if (!iso) {
-      setError('Enter your date of birth as MM/DD/YYYY.')
+    // While the commander is off, skip the unlock so login does not start the voice.
+    if (VIRTUAL_COMMANDER_ENABLED) armVoice()
+    const snapshot = entryRef.current
+    const problem = soldierLoginError(snapshot.serial, snapshot.dob)
+    if (problem) {
+      put(applySoldierLogin(snapshot, { type: 'submit', error: problem }))
       return
     }
+    put(applySoldierLogin(snapshot, { type: 'submit', error: '' }))
     try {
-      await loginKid(serial, iso)
+      await loginKid(snapshot.serial, toISO(snapshot.dob))
       navigate('/me', { replace: true })
     } catch (err) {
-      setError(err.message)
+      const current = entryRef.current
+      if (current.serial !== snapshot.serial || current.dob !== snapshot.dob) return
+      put(applySoldierLogin(current, { type: 'submit', error: err.message }))
     }
   }
 
   const demo = IS_DEMO ? demoKidCredentials() : null
+  const { serial, dob, error } = entry
 
   return (
     <div className="mx-auto max-w-md px-4 py-12 sm:py-16">
       <Card className="login-card">
         <Band />
-        <form onSubmit={submit} className="p-6 sm:p-8">
+        <form
+          onSubmit={submit}
+          onPointerDown={onFormPointerDown}
+          onPointerUp={onFormPointerUp}
+          onPointerCancel={onFormPointerUp}
+          className="p-6 sm:p-8"
+        >
           <h1 className="font-display text-2xl font-black text-navy">Soldier Sign In</h1>
           <p className="mt-1 text-sm text-muted">
             Sign in with your serial number and date of birth to record your Tehillim.
@@ -91,19 +184,29 @@ export default function KidLogin() {
                 className="mb-3 w-full rounded-xl ring-1 ring-line"
               />
               <Input
+                ref={serialRef}
                 inputMode="numeric"
                 value={serial}
-                onChange={(e) => setSerial(e.target.value)}
+                onChange={onChange('serial')}
+                onKeyDown={onKeyDown('serial')}
+                onBeforeInput={onBeforeInput('serial')}
+                onPaste={onPaste('serial')}
+                onBlur={onFieldBlur}
                 placeholder="e.g. 100001"
                 autoFocus
               />
             </Field>
             <Field label="Date of birth" hint="Type the date — MM/DD/YYYY">
               <Input
+                ref={dobRef}
                 type="text"
                 inputMode="numeric"
                 value={dob}
-                onChange={(e) => setDob(formatDob(e.target.value))}
+                onChange={onChange('dob')}
+                onKeyDown={onKeyDown('dob')}
+                onBeforeInput={onBeforeInput('dob')}
+                onPaste={onPaste('dob')}
+                onBlur={onFieldBlur}
                 placeholder="MM/DD/YYYY"
                 maxLength={10}
               />
@@ -121,7 +224,11 @@ export default function KidLogin() {
           {demo ? (
             <button
               type="button"
-              onClick={() => { setSerial(demo.serial); setDob(isoToDisplay(demo.dob)) }}
+              onClick={() => put(applySoldierLogin(entryRef.current, {
+                type: 'fill',
+                serial: demo.serial,
+                dob: isoToDisplay(demo.dob),
+              }))}
               className="mt-4 w-full rounded-xl border border-dashed border-line bg-track/40 px-3 py-2 text-xs text-muted hover:bg-track"
             >
               Demo soldier — tap to fill: serial {demo.serial} · DOB {isoToDisplay(demo.dob)}

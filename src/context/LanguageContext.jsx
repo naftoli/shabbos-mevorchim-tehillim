@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { translatePage } from '@/services/api.js'
 import {
+  TARGET_LANGS,
+  applyLocale,
   htmlAttrsFor,
   readStoredLang,
   restorePage,
@@ -9,11 +11,12 @@ import {
   writeStoredLang,
 } from '@/lib/pageTranslate.js'
 
-// The language the visible page is in. English is the site language.
-// Hebrew, Russian, Italian, and French come from POST /translate.
-// The choice is remembered only after a translation actually lands.
+// The language of the visible page. English is the site language.
+// French comes from the static sheet. Hebrew, Russian, and Italian come from
+// POST /translate. The choice is remembered after it actually lands.
 
 const LanguageContext = createContext(null)
+const REMOTE = new Set(TARGET_LANGS.map((item) => item.code).filter((code) => code !== 'fr'))
 
 function storage() {
   try { return globalThis.localStorage } catch { return null }
@@ -36,7 +39,7 @@ export function LanguageProvider({ children }) {
   const choose = useCallback((next) => {
     keepNotice.current = false
     setNotice('')
-    setLang(next === 'he' || next === 'ru' || next === 'it' || next === 'fr' ? next : 'en')
+    setLang(next === 'fr' || REMOTE.has(next) ? next : 'en')
   }, [])
 
   useEffect(() => {
@@ -48,6 +51,7 @@ export function LanguageProvider({ children }) {
     let queued = false
     let dead = false
 
+    restorePage()
     applyAttrs(lang)
 
     const fail = () => {
@@ -73,6 +77,14 @@ export function LanguageProvider({ children }) {
         keepNotice.current = false
         return
       }
+      if (lang === 'fr') {
+        applyLocale(document.body, 'fr')
+        applyAttrs('fr')
+        writeStoredLang(storage(), 'fr')
+        setPending(false)
+        if (!keepNotice.current) setNotice('')
+        return
+      }
       if (running) {
         queued = true
         return
@@ -92,6 +104,7 @@ export function LanguageProvider({ children }) {
         } while (queued && isCurrent() && !dead)
         if (!isCurrent() || dead) return
         writeStoredLang(storage(), lang)
+        applyAttrs(lang)
         setNotice('')
         setPending(false)
       } catch {
@@ -103,20 +116,18 @@ export function LanguageProvider({ children }) {
 
     run()
 
-    if (lang !== 'en') {
-      observer = new MutationObserver(() => {
-        if (!isCurrent() || dead) return
-        window.clearTimeout(timer)
-        timer = window.setTimeout(() => { run() }, 40)
-      })
-      observer.observe(document.body, {
-        subtree: true,
-        childList: true,
-        characterData: true,
-        attributes: true,
-        attributeFilter: ['placeholder', 'aria-label', 'alt', 'title'],
-      })
-    }
+    observer = new MutationObserver(() => {
+      if (!isCurrent() || dead || lang === 'en') return
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => { run() }, 40)
+    })
+    observer.observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['placeholder', 'aria-label', 'alt', 'title'],
+    })
 
     return () => {
       gen.current += 1

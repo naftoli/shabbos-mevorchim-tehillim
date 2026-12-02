@@ -16,7 +16,7 @@ declare(strict_types=1);
  */
 
 const WWTC_TRANSLATE_LANGS = ['he', 'ru', 'it', 'fr'];
-const WWTC_TRANSLATE_CACHE_VERSION = '1';
+const WWTC_TRANSLATE_CACHE_VERSION = '2';
 const WWTC_TRANSLATE_MAX_STRINGS = 80;
 const WWTC_TRANSLATE_MAX_CHARS = 1200;
 const WWTC_TRANSLATE_CHUNK = 20;
@@ -695,6 +695,42 @@ function wwtcStubPhrases(): array
         'for live data.' => ['לנתונים חיים.', 'для живых данных.', 'per i dati dal vivo.', 'pour les données en direct.'],
         'This site was built by' => ['האתר הזה נבנה על ידי', 'Этот сайт сделал', 'Questo sito è stato costruito da', 'Ce site a été construit par'],
         'of' => ['של', 'из', 'di', 'de'],
+        // How It Works ladder chart. Kapitelach stays masked. Grade and
+        // "train by" use the same words the sheet uses for French.
+        '12th grade' => ['כיתה י״ב', '12-й класс', '12ª classe', '12e année'],
+        '11th grade' => ['כיתה י״א', '11-й класс', '11ª classe', '11e année'],
+        '10th grade' => ['כיתה י׳', '10-й класс', '10ª classe', '10e année'],
+        '9th grade' => ['כיתה ט׳', '9-й класс', '9ª classe', '9e année'],
+        '8th grade' => ['כיתה ח׳', '8-й класс', '8ª classe', '8e année'],
+        '7th grade' => ['כיתה ז׳', '7-й класс', '7ª classe', '7e année'],
+        '6th grade' => ['כיתה ו׳', '6-й класс', '6ª classe', '6e année'],
+        '5th grade' => ['כיתה ה׳', '5-й класс', '5ª classe', '5e année'],
+        '4th grade' => ['כיתה ד׳', '4-й класс', '4ª classe', '4e année'],
+        '3rd grade' => ['כיתה ג׳', '3-й класс', '3ª classe', '3e année'],
+        '2nd grade' => ['כיתה ב׳', '2-й класс', '2ª classe', '2e année'],
+        '1st grade' => ['כיתה א׳', '1-й класс', '1ª classe', '1e année'],
+        'Pre 1A' => ['טרום א׳', 'Пре-1А', 'Pre-1A', 'Pre-1A'],
+        'Train by 12th' => ['אימון עד י״ב', 'До 12-го', 'Entro la 12ª', "D'ici la 12e"],
+        'Train by 11th' => ['אימון עד י״א', 'До 11-го', 'Entro la 11ª', "D'ici la 11e"],
+        'Train by 10th' => ['אימון עד י׳', 'До 10-го', 'Entro la 10ª', "D'ici la 10e"],
+        'Train by 9th' => ['אימון עד ט׳', 'До 9-го', 'Entro la 9ª', "D'ici la 9e"],
+        'Train by 8th' => ['אימון עד ח׳', 'До 8-го', 'Entro la 8ª', "D'ici la 8e"],
+        'Train by 7th' => ['אימון עד ז׳', 'До 7-го', 'Entro la 7ª', "D'ici la 7e"],
+        'Train by 6th' => ['אימון עד ו׳', 'До 6-го', 'Entro la 6ª', "D'ici la 6e"],
+        'Train by 5th' => ['אימון עד ה׳', 'До 5-го', 'Entro la 5ª', "D'ici la 5e"],
+        '120 Min' => ['120 דק׳', '120 мин', '120 min', '120 min'],
+        '110 Min' => ['110 דק׳', '110 мин', '110 min', '110 min'],
+        '100 Min' => ['100 דק׳', '100 мин', '100 min', '100 min'],
+        '95 Min' => ['95 דק׳', '95 мин', '95 min', '95 min'],
+        '90 Min' => ['90 דק׳', '90 мин', '90 min', '90 min'],
+        '80 Min' => ['80 דק׳', '80 мин', '80 min', '80 min'],
+        '53 Min' => ['53 דק׳', '53 мин', '53 min', '53 min'],
+        '40 Min' => ['40 דק׳', '40 мин', '40 min', '40 min'],
+        '38 Min' => ['38 דק׳', '38 мин', '38 min', '38 min'],
+        '30 Min' => ['30 דק׳', '30 мин', '30 min', '30 min'],
+        '25 Min' => ['25 דק׳', '25 мин', '25 min', '25 min'],
+        '20 Min' => ['20 דק׳', '20 мин', '20 min', '20 min'],
+        '10 Min' => ['10 דק׳', '10 мин', '10 min', '10 min'],
     ];
 }
 
@@ -711,6 +747,7 @@ function wwtcStubWords(): array
         'completed' => ['השלימו', 'выполнили', 'completato', 'terminé'],
         'participated' => ['השתתפו', 'участвовали', 'partecipato', 'participé'],
         'minutes' => ['דקות', 'минуты', 'minuti', 'minutes'],
+        'min' => ['דק׳', 'мин', 'min', 'min'],
         'perfect' => ['מושלם', 'идеальный', 'perfetto', 'parfait'],
         'platoons' => ['פלוגות', 'взводы', 'plotoni', 'pelotons'],
         'platoon' => ['פלוגה', 'взвод', 'plotone', 'peloton'],

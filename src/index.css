@@ -195,6 +195,20 @@ body.wwtc-display footer { display: none; }
   font-style: normal;
   font-display: swap;
 }
+@font-face {
+  font-family: "Bebas Neue";
+  src: url("./fonts/BebasNeue-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Montserrat ExtraBold Italic";
+  src: url("./fonts/Montserrat-ExtraBoldItalic.ttf") format("truetype");
+  font-weight: 800;
+  font-style: italic;
+  font-display: swap;
+}
 
 /* animations */
 @keyframes rise { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -226,11 +240,14 @@ html[lang="ru"] body { font-family: var(--font-sans), "Noto Sans", "DejaVu Sans"
 @media (prefers-reduced-motion: reduce) {
   .medal-flip-front { display: none; }
 }
-/* Unearned crest: the light card shows through, so the coin reads as a pale
-   blue-gray face with a faint crest. No dark drop shadow. */
+/* Unearned crests and discs only. Earned coins never use this class: they
+   stay full color and flip to the numbered reverse. Mostly gray, lifted so
+   the face stays pale (the black 95 medal included), with saturation put
+   back on the color that grayscale leaves so a faint trace of the real
+   medal color shows. No dark drop shadow. */
 .medal-unearned {
-  opacity: 0.4;
-  filter: grayscale(1);
+  opacity: 0.52;
+  filter: grayscale(0.8) brightness(1.32) saturate(3.2);
   max-width: 100%;
   max-height: 100%;
 }
@@ -247,4 +264,53 @@ html[lang="ru"] body { font-family: var(--font-sans), "Noto Sans", "DejaVu Sans"
 .ladder-compare-scroll { scroll-behavior: smooth; overscroll-behavior-x: contain; }
 @media (prefers-reduced-motion: reduce) {
   .ladder-compare-scroll { scroll-behavior: auto; }
+}
+
+/* School admin tables: Flagged Reports and Class Report data rows only.
+   Alternate two light blues, with a little more vertical room. Square
+   rows, except the last data row, whose bottom corners follow the card. */
+.admin-flag-table,
+.admin-class-table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.admin-flag-table > tbody > tr > td {
+  background-color: #E1EEFF;
+  border-top: 1px solid var(--color-line);
+}
+
+.admin-flag-table > tbody > tr:nth-child(even) > td {
+  background-color: #AFCFF5;
+}
+
+.admin-flag-table > tbody > tr:last-child > td:first-child {
+  border-bottom-left-radius: 0.75rem;
+}
+
+.admin-flag-table > tbody > tr:last-child > td:last-child {
+  border-bottom-right-radius: 0.75rem;
+}
+
+.admin-class-table > tbody:nth-of-type(odd) > tr:first-child > td {
+  background-color: #E1EEFF;
+  border-top: 1px solid var(--color-line);
+}
+
+.admin-class-table > tbody:nth-of-type(even) > tr:first-child > td {
+  background-color: #AFCFF5;
+  border-top: 1px solid var(--color-line);
+}
+
+/* One tbody per class. Round only the last tbody's bottom edge — the
+   class row when it is closed, or that same block's bottom when soldiers
+   are open. Do not round every tbody's last tr. */
+.admin-class-table > tbody:last-of-type > tr:last-child > td:first-child {
+  border-bottom-left-radius: 1.75rem;
+  overflow: hidden;
+}
+
+.admin-class-table > tbody:last-of-type > tr:last-child > td:last-child {
+  border-bottom-right-radius: 1.75rem;
+  overflow: hidden;
 }

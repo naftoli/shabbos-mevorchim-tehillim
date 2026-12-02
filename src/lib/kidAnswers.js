@@ -2,9 +2,14 @@
 // Placeholders in braces are filled from the signed-in soldier. shimmy:true
 // items have no final answer, so the commander does not invent one.
 
-import { availableLadders, GRADE_LABEL, quotaFor } from '../data/ladders.js'
+import { CAMPAIGN_YEAR } from '../data/demo.js'
+import { GRADE_LABEL, LADDERS } from '../data/ladders.js'
+import { openLadders } from './schoolLadders.js'
+import { DEFAULT_FIRST_MONTH, quotaForSchool } from './schoolYear.js'
+import { buildTraining, trainingCheshbon } from './trainingBoard.js'
 import { COUNSELOR, TOPICS } from '../data/kidQuestions.js'
 import { easiestLadder, hardestLadder, ladderMenu, stepLadder } from './general613.js'
+import { formatClassName } from './formatClassName.js'
 
 const NUMBER_WORDS = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7,
@@ -57,9 +62,10 @@ function varsFor(ctx, text) {
   const sm = ctx?.sMevorchim
   const grade = ctx?.grade
   const month = ctx?.monthEn
-  const easy = easiestLadder(grade)
-  const hard = hardestLadder(grade)
-  const list = availableLadders(grade)
+  const hidden = ctx?.hiddenLadders
+  const easy = easiestLadder(grade, hidden)
+  const hard = hardestLadder(grade, hidden)
+  const list = openLadders(grade, hidden)
   const said = Number(cur?.said)
   const quota = Number(cur?.quota)
   const left = Number.isFinite(said) && Number.isFinite(quota) ? Math.max(0, quota - said) : null
@@ -78,12 +84,15 @@ function varsFor(ctx, text) {
     kapitlachSaid: cur?.said ?? '',
     kapitlachLabel: cur?.quotaLabel ?? '',
     left: left ?? '',
+    // The sheet writes the remaining-kapitlach placeholder as this phrase.
+    'kapitlachQuota minus kapitlachSaid': left ?? '',
     missionsTotal: ctx?.progress?.missionsTotal ?? 0,
     missionsToNext: medal?.missionsToNext ?? '',
     'medal.current': medal?.current?.name ?? '',
     'medal.next': medal?.next?.name ?? '',
     'medal.missionsToNext': medal?.missionsToNext ?? '',
-    className: social?.className ?? '',
+    className: formatClassName(social?.className ?? ''),
+    classAheadName: formatClassName(social?.classAheadName ?? ''),
     classRank: social?.classRank ?? '',
     totalClasses: social?.totalClasses ?? '',
     schoolName: social?.schoolName ?? '',
@@ -96,7 +105,7 @@ function varsFor(ctx, text) {
   const n = text ? parseSpokenLadder(text) : null
   if (n != null) {
     vars.n = n
-    const q = quotaFor(grade, month, n)
+    const q = quotaForSchool(grade, month, n, ctx?.yearStart)
     if (q) {
       vars.kapitlach = q.v
       vars.minutes = q.m
@@ -129,6 +138,7 @@ function ladderList(ctx) {
 }
 
 function replyFor(item, vars, ctx) {
+  if (item.q === TRAINING_Q) return trainingSectionReply(ctx)
   if (item.shimmy) return COUNSELOR
   if (String(item.a).includes('{L}')) return ladderList(ctx)
   if (/^\([^)]*\)$/.test(String(item.a).trim())) return ''
@@ -139,11 +149,111 @@ function replyFor(item, vars, ctx) {
   return text
 }
 
+const TRAINING_Q = 'What is My Tehillim Training?'
+// The card's own words. The pointer is the one added sentence.
+const TRAINING_POINTER = 'It\'s on your page under “My Tehillim Training.”'
+
+let trainingAliasNorms = null
+function trainingAliases() {
+  if (trainingAliasNorms) return trainingAliasNorms
+  trainingAliasNorms = new Set()
+  for (const item of allEntries()) {
+    if (item.q !== TRAINING_Q) continue
+    for (const phrase of phrasesOf(item)) {
+      const n = norm(phrase)
+      if (n && n !== norm(TRAINING_Q)) trainingAliasNorms.add(n)
+    }
+  }
+  return trainingAliasNorms
+}
+
+// "training" is also inside longer questions. Those stay on their own answers.
+// Only the training name, and a what/the/please around it, opens this card.
+function asksMyTehillimTraining(text) {
+  const aliases = trainingAliases()
+  let t = norm(text)
+  const known = (value) => aliases.has(value) || value === norm(TRAINING_Q)
+  if (known(t)) return true
+  t = t.replace(/\s+please$/, '')
+  if (known(t)) return true
+  t = t.replace(/^(?:show me|show|see|open|tell me about|what is|whats)\s+/, '')
+  if (known(t) || aliases.has(t)) return true
+  t = t.replace(/^the\s+/, '')
+  return aliases.has(t)
+}
+
+function asksOwnSchool(text) {
+  const t = norm(text)
+  if (/\b(rank|place|ahead|winning|ranked|ranking|leaderboard|quota)\b/.test(t)) return false
+  if (/^(what is a|whats a)\b/.test(t)) return false
+  if (/\b(my school|my base)\b/.test(t)) return true
+  if (/\b(?:what|which) (?:school|base) am i\b/.test(t)) return true
+  if (/\b(?:school|base) am i in\b/.test(t)) return true
+  return false
+}
+
+function ownSchoolReply(ctx) {
+  const school = String(ctx?.social?.schoolName || '').trim()
+  const cls = formatClassName(ctx?.social?.className || '').trim()
+  if (school && cls) return `Your school is ${school}. Your class is ${cls}.`
+  if (school) return `Your school is ${school}.`
+  if (cls) return `Your class is ${cls}.`
+  return ''
+}
+
+function trainingOnPage(ctx) {
+  if (ctx?.progress?.customLadder) return true
+  return LADDERS.includes(ctx?.ladder)
+}
+
+function trainingCardLine(ctx) {
+  const custom = ctx?.progress?.customLadder
+  if (custom) {
+    if (custom.targetKapitlach != null && custom.targetKapitlach !== '' && custom.finishLabel) {
+      return `Custom ladder · finish ${custom.targetKapitlach} kapitlach by ${custom.finishLabel}.`
+    }
+    return ''
+  }
+  if (!LADDERS.includes(ctx?.ladder)) return ''
+  return `Ladder ${ctx.ladder} · every Shabbos Mevorchim, plus Rosh Hashana and Yom Kippur, through the grade this ladder finishes.`
+}
+
+function trainingProgressLine(ctx) {
+  const progress = ctx?.progress
+  if (!trainingOnPage(ctx) || !progress) return ''
+  const year = Number(progress.year) || Number(CAMPAIGN_YEAR)
+  const board = buildTraining({
+    grade: ctx.grade ?? progress.grade,
+    ladder: ctx.ladder,
+    months: progress.months || [],
+    priorMissions: progress.priorMissions || 0,
+    history: progress.missionHistory || {},
+    year,
+    quotaGrid: progress.customLadder || null,
+    firstMonth: ctx.yearStart || progress.yearStart || DEFAULT_FIRST_MONTH,
+    anchorMonth: progress.current?.month || null,
+  })
+  const tally = trainingCheshbon(board)
+  if (tally?.earned == null || tally?.total == null) return ''
+  return `${tally.earned} earned · ${tally.total} missions on this ladder`
+}
+
+function trainingSectionReply(ctx) {
+  const parts = [TRAINING_POINTER]
+  const card = trainingCardLine(ctx)
+  const progress = trainingProgressLine(ctx)
+  if (card) parts.push(card)
+  if (progress) parts.push(progress)
+  return parts.join(' ')
+}
+
 function score(utterance, phrase) {
   const u = norm(utterance)
   const p = norm(phrase)
   if (!u || !p) return 0
   if (u === p) return 1
+  // A short training alias must not win just because a longer question contains it.
+  if (trainingAliases().has(p)) return 0
   const pt = tokens(phrase)
   const ut = tokens(utterance)
   if (!pt.length || !ut.length) return 0
@@ -160,6 +270,14 @@ function score(utterance, phrase) {
 
 export function answerQuestion(text, ctx) {
   const vars = varsFor(ctx, text)
+  if (asksMyTehillimTraining(text)) {
+    const reply = trainingSectionReply(ctx)
+    return reply ? { reply, shimmy: false } : null
+  }
+  if (asksOwnSchool(text)) {
+    const reply = ownSchoolReply(ctx)
+    return reply ? { reply, shimmy: false } : null
+  }
   let best = null
   let bestScore = 0
   let bestLen = 0
@@ -182,6 +300,7 @@ export function answerQuestion(text, ctx) {
 export function answerSheet(ctx) {
   const vars = varsFor(ctx)
   return allEntries().map((item) => {
+    if (item.q === TRAINING_Q) return { q: item.q, a: trainingSectionReply(ctx) }
     if (item.shimmy) return { q: item.q, a: COUNSELOR }
     if (String(item.a).includes('{L}')) return { q: item.q, a: ladderList(ctx) || item.a }
     const filled = fill(item.a, vars)
@@ -205,7 +324,7 @@ export function wantsLadderChange(text) {
 export function ladderChangeReply(text, ctx) {
   const n = parseSpokenLadder(text)
   if (n == null) return null
-  const options = availableLadders(ctx?.grade)
+  const options = openLadders(ctx?.grade, ctx?.hiddenLadders)
   const label = ctx?.childGradeLabel || 'your'
   if (!options.includes(n)) {
     const list = options.join(', ')
@@ -214,7 +333,7 @@ export function ladderChangeReply(text, ctx) {
       pickLadder: null,
     }
   }
-  const q = quotaFor(ctx?.grade, ctx?.monthEn, n)
+  const q = quotaForSchool(ctx?.grade, ctx?.monthEn, n, ctx?.yearStart)
   const amount = q ? `${q.v} kapitlach and ${q.m} minutes` : 'the kapitlach and minutes on your page'
   return {
     reply: `Ladder ${n} means you say ${amount} this month. Do you want me to switch you to ladder ${n}?`,
@@ -233,7 +352,7 @@ export function ladderStepReply(text, ctx) {
   const from = Number(ctx?.ladder)
   if (!Number.isFinite(from) || from <= 0) return null
   const direction = harder ? 'harder' : 'easier'
-  const next = stepLadder(ctx?.grade, from, direction)
+  const next = stepLadder(ctx?.grade, from, direction, ctx?.hiddenLadders)
   if (next == null || next === from) {
     return {
       reply: harder
@@ -242,7 +361,7 @@ export function ladderStepReply(text, ctx) {
       pickLadder: null,
     }
   }
-  const q = quotaFor(ctx?.grade, ctx?.monthEn, next)
+  const q = quotaForSchool(ctx?.grade, ctx?.monthEn, next, ctx?.yearStart)
   const amount = q ? `${q.v} kapitlach and ${q.m} minutes` : 'the kapitlach and minutes on your page'
   return {
     reply: `Let's look at ladder ${next}. That's ${amount} this month. Do you want me to switch you to ladder ${next}?`,

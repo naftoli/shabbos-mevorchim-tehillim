@@ -2,10 +2,11 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useSearchParams } from 'react-router-dom'
 import { Brand, Button } from './ui.jsx'
 import ChatBuddy from './ChatBuddy.jsx'
+import { VIRTUAL_COMMANDER_ENABLED } from '../lib/virtualCommander.js'
 import { asset } from '../lib/asset.js'
 import { useAuth } from '../context/AuthContext.jsx'
-import { useLanguage } from '../context/LanguageContext.jsx'
 import LanguageSwitch from './LanguageSwitch.jsx'
+import { useLanguage } from '../context/LanguageContext.jsx'
 import { IS_DEMO } from '../lib/liveMode.js'
 
 const navItem = ({ isActive }) =>
@@ -58,6 +59,7 @@ export default function Layout({ children }) {
           <nav className="flex shrink-0 items-center gap-1 sm:gap-1 lg:gap-2 2xl:gap-3">
             <NavLink to="/" end className={navItem}>Home</NavLink>
             <NavLink to="/how-to" className={navItem}>How It Works</NavLink>
+            <NavLink to="/platoon-graphics" className={navItem}>Graphics</NavLink>
             <NavLink to={isKid ? '/me' : '/login'} className={navItem}>
               <span className="lg:hidden">{isKid ? 'My Tehillim' : 'Soldier Login'}</span>
               <span className="hidden lg:inline">{isKid ? 'My Tehillim' : 'Soldier Login'}</span>
@@ -85,7 +87,7 @@ export default function Layout({ children }) {
           </nav>
         </div>
         <div className="border-t border-white/40">
-          <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1.5 sm:px-6 lg:px-10">
+          <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 sm:px-6 sm:py-2.5 lg:px-10 2xl:max-w-[1612px] 2xl:pl-[46px] 2xl:pr-4">
             <LanguageSwitch />
             {pending ? (
               <span data-no-translate className="text-[12px] font-semibold text-navy">Translating…</span>
@@ -101,6 +103,7 @@ export default function Layout({ children }) {
             <LanguageSwitch />
             <NavLink to="/" end className={menuLink}>Home</NavLink>
             <NavLink to="/how-to" className={menuLink}>How It Works</NavLink>
+            <NavLink to="/platoon-graphics" className={menuLink}>Graphics</NavLink>
             <NavLink to="/resources" className={menuLink}>Resources</NavLink>
             <NavLink to={isAdmin ? '/admin' : '/admin/login'} className={menuLink}>
               {isAdmin ? 'Admin' : 'School Admin'}
@@ -120,7 +123,7 @@ export default function Layout({ children }) {
 
       <main className="flex-1">{children}</main>
 
-      <footer className={`mt-auto bg-[#1d2655] text-white/90 ${isKid ? 'max-sm:pb-24' : ''}`}>
+      <footer className={`mt-auto bg-[#1d2655] text-white/90 ${isKid && VIRTUAL_COMMANDER_ENABLED ? 'max-sm:pb-24' : ''}`}>
         <div className="mx-auto max-w-[1400px] px-4 pt-7 sm:px-6 lg:px-10">
           <div className="rounded-2xl bg-[#1d2655] px-6 py-5 ring-1 ring-white/15">
             <p className="flex flex-wrap items-center justify-center gap-x-2 text-center text-[14px] font-medium text-white">
@@ -141,8 +144,8 @@ export default function Layout({ children }) {
         </div>
       </footer>
 
-      {/* General 613 — shows only when a soldier is signed in. */}
-      <ChatBuddy />
+      {/* General 613 — mounted only while the virtual commander switch is on. */}
+      {VIRTUAL_COMMANDER_ENABLED ? <ChatBuddy /> : null}
     </div>
   )
 }
