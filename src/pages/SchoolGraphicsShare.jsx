@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import { PageHero } from './_page.jsx'
 import { Button, Card, SchoolLogo, Spinner } from '@/components/ui.jsx'
@@ -20,6 +20,7 @@ import {
   absoluteSchoolGraphicsUrl,
   downloadUrl,
   graphicDownloadName,
+  holdAdminShareNote,
   shareOrDownload,
 } from '@/lib/platoonGraphics.js'
 
@@ -48,6 +49,10 @@ export default function SchoolGraphicsShare() {
     [admin, year, month],
   )
   const [note, setNote] = useState('')
+  const noteRun = useRef(0)
+  const cancelNote = useRef(() => {})
+  const periodKey = `${year}|${month}`
+  const seenPeriod = useRef(periodKey)
   const schools = data?.schools ?? []
   const requestedSchool = params.get('school')
   const selectedId = isSuper ? (requestedSchool || schools[0]?.id || '') : admin?.schoolId
@@ -57,12 +62,46 @@ export default function SchoolGraphicsShare() {
   const stillLoading = loading && data == null
   const teacherLink = school ? withDemoFlag(absoluteSchoolGraphicsUrl(school.id, period)) : ''
 
+  function clearShareNote() {
+    noteRun.current += 1
+    cancelNote.current()
+    cancelNote.current = () => {}
+    setNote('')
+  }
+
+  function startShareNote() {
+    clearShareNote()
+    return noteRun.current
+  }
+
+  function showShareNote(run, message) {
+    if (run !== noteRun.current) return
+    cancelNote.current()
+    cancelNote.current = holdAdminShareNote({
+      setNote,
+      message,
+      isCurrent: () => run === noteRun.current,
+    })
+  }
+
+  useEffect(() => () => cancelNote.current(), [])
+
+  useEffect(() => {
+    if (seenPeriod.current === periodKey) return
+    seenPeriod.current = periodKey
+    noteRun.current += 1
+    cancelNote.current()
+    cancelNote.current = () => {}
+    setNote('')
+  }, [periodKey])
+
   if (!admin) {
     const next = safeNext(`/office/share-graphics?${params.toString()}`)
     return <Navigate to={`/admin/login?next=${encodeURIComponent(next)}`} replace />
   }
 
   function writeParams(next) {
+    clearShareNote()
     const query = new URLSearchParams(params)
     Object.entries(next).forEach(([key, value]) => {
       if (value == null || value === '') query.delete(key)
@@ -73,33 +112,35 @@ export default function SchoolGraphicsShare() {
 
   async function shareAll() {
     if (!school) return
-    setNote('')
+    const run = startShareNote()
     try {
       const action = await shareOrDownload({
         title: `${school.name} graphics`,
         text: teacherPacketMessage({ schoolName: school.name, month, year, link: teacherLink }),
         url: teacherLink,
       })
-      setNote(shareStatus(action))
+      showShareNote(run, shareStatus(action))
     } catch (err) {
+      if (run !== noteRun.current) return
       if (err?.name === 'AbortError') return
-      setNote('Could not open the share sheet. Copy the link below.')
+      showShareNote(run, 'Could not open the share sheet. Copy the link below.')
     }
   }
 
   async function copyTeacherLink() {
     if (!teacherLink) return
+    const run = startShareNote()
     try {
       await navigator.clipboard.writeText(teacherLink)
-      setNote('Link copied.')
+      showShareNote(run, 'Link copied.')
     } catch {
-      setNote(teacherLink)
+      showShareNote(run, teacherLink)
     }
   }
 
   async function onShare(graphic) {
     if (!school) return
-    setNote('')
+    const run = startShareNote()
     const link = withDemoFlag(absoluteGraphicShareUrl(school.id, graphic.id, period))
     try {
       const action = await shareOrDownload({
@@ -116,22 +157,28 @@ export default function SchoolGraphicsShare() {
         fileUrl: graphic.fileUrl || null,
         filename: graphicDownloadName({ ...graphic, month, year }),
       })
-      setNote(shareStatus(action))
+      showShareNote(run, shareStatus(action))
     } catch (err) {
+      if (run !== noteRun.current) return
       if (err?.name === 'AbortError') return
-      setNote('Could not share. Use Download or copy the link.')
+      showShareNote(run, 'Could not share. Use Download or copy the link.')
     }
   }
 
   async function onDownload(graphic) {
     if (!school) return
-    if (graphic.fileUrl) {
-      downloadUrl(graphic.fileUrl, graphicDownloadName({ ...graphic, month, year }))
-      setNote(`Downloading ${graphic.kind === 'top10' ? 'the Top 10 graphic' : graphic.classLabel}.`)
-      return
+    const run = startShareNote()
+    try {
+      if (graphic.fileUrl) {
+        downloadUrl(graphic.fileUrl, graphicDownloadName({ ...graphic, month, year }))
+        showShareNote(run, `Downloading ${graphic.kind === 'top10' ? 'the Top 10 graphic' : graphic.classLabel}.`)
+        return
+      }
+      const ok = await downloadPoster({ school, graphic, month, year })
+      showShareNote(run, ok ? 'Download started.' : 'Could not build the picture. Copy the link instead.')
+    } catch {
+      showShareNote(run, 'Could not build the picture. Copy the link instead.')
     }
-    const ok = await downloadPoster({ school, graphic, month, year })
-    setNote(ok ? 'Download started.' : 'Could not build the picture. Copy the link instead.')
   }
 
   const graphics = school?.graphics || []

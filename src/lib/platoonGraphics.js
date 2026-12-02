@@ -263,6 +263,35 @@ export async function runPublicGraphicDownload({
   setNote((current) => (current === started ? next : current))
 }
 
+/** How long an admin Share Graphics status line stays after the action finishes. */
+export const ADMIN_SHARE_NOTE_MS = 4000
+
+/**
+ * Admin Share Graphics. The page already chose the line ("Download started.",
+ * "Link copied.", and the other action notes). This shows that line, then
+ * clears it a few seconds later. A month change, a school change, or a newer
+ * action sets isCurrent false first, so this line does not come back.
+ * schedule is injectable so a test does not wait on a real timer.
+ * Returns a cancel function.
+ */
+export function holdAdminShareNote({
+  setNote,
+  message,
+  isCurrent = () => true,
+  holdMs = ADMIN_SHARE_NOTE_MS,
+  schedule = (fn, ms) => setTimeout(fn, ms),
+  cancel = clearTimeout,
+}) {
+  if (!isCurrent()) return () => {}
+  setNote(message)
+  if (!message) return () => {}
+  const timer = schedule(() => {
+    if (!isCurrent()) return
+    setNote((current) => (current === message ? '' : current))
+  }, holdMs)
+  return () => cancel(timer)
+}
+
 /**
  * Public Graphics search and school page. The existing share line is shown
  * while the sheet, copy, or fallback download is in progress, then cleared.
