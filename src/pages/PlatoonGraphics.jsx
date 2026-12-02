@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { PageHero } from './_page.jsx'
 import { Button, Card, Input, SchoolLogo, Spinner } from '@/components/ui.jsx'
 import GraphicMonthField from '@/components/GraphicMonthField.jsx'
@@ -165,7 +165,7 @@ export default function PlatoonGraphics() {
         {schoolId && !stillLoading && !selected ? (
           <Card className="mt-6 p-5">
             <p className="font-display text-lg text-navy">No Perfect Platoon graphics for this school this month.</p>
-            <Link to="/platoon-graphics" className="mt-3 inline-block text-sm font-semibold text-blue">Search for a school</Link>
+            <p className="mt-3 text-sm text-navy">Pick a different month.</p>
           </Card>
         ) : null}
 
