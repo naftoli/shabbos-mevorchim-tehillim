@@ -84,7 +84,7 @@ export default function Layout({ children }) {
           </nav>
         </div>
         <div className="border-t border-white/40">
-          <div className="mx-auto flex max-w-[1400px] flex-wrap items-center px-3 py-1 sm:px-6 lg:px-10 2xl:max-w-[1612px] 2xl:pl-[46px] 2xl:pr-4">
+          <div className="mx-auto flex max-w-[1400px] flex-wrap items-center px-3 py-2 sm:px-6 sm:py-2.5 lg:px-10 2xl:max-w-[1612px] 2xl:pl-[46px] 2xl:pr-4">
             <LanguageSwitch />
           </div>
         </div>
