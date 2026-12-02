@@ -176,7 +176,13 @@ export function chooseShareAction({ hasFile, canShareFiles, canShareLink }) {
   return 'copy-link'
 }
 
-export async function shareOrDownload({ title, text, url, fileUrl, filename }) {
+export function publicShareStatus(action) {
+  if (action === 'download') return 'Download started.'
+  if (action === 'copy-link') return 'Link copied.'
+  return 'Share sheet opened.'
+}
+
+export async function shareOrDownload({ title, text, url, fileUrl, filename, onAction }) {
   let file = null
   if (fileUrl && typeof fetch === 'function' && typeof File === 'function') {
     try {
@@ -190,6 +196,7 @@ export async function shareOrDownload({ title, text, url, fileUrl, filename }) {
   const canShareFiles = !!(file && typeof navigator !== 'undefined' && navigator.canShare && navigator.canShare({ files: [file] }))
   const canShareLink = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
   const action = chooseShareAction({ hasFile: !!file, canShareFiles, canShareLink })
+  if (typeof onAction === 'function') onAction(action)
   if (action === 'share-file') {
     await navigator.share({ files: [file], title, text })
     return action
@@ -254,4 +261,30 @@ export async function runPublicGraphicDownload({
   if (!isCurrent()) return
   const next = outcome === false ? 'This graphic has not been posted yet.' : ''
   setNote((current) => (current === started ? next : current))
+}
+
+/**
+ * Public Graphics search and school page. The existing share line is shown
+ * while the sheet, copy, or fallback download is in progress, then cleared.
+ * Cancel and failure clear it too. Another note (the Downloading line) is left alone.
+ */
+export async function runPublicGraphicShare({ setNote, share, isCurrent = () => true }) {
+  let started = ''
+  try {
+    await share((action) => {
+      if (!isCurrent()) return
+      started = publicShareStatus(action)
+      setNote(started)
+    })
+  } catch (err) {
+    if (!isCurrent()) return
+    if (err?.name === 'AbortError') {
+      setNote((current) => (current === started ? '' : current))
+      return
+    }
+    started = 'Could not share. Use Download instead.'
+    setNote(started)
+  }
+  if (!isCurrent()) return
+  setNote((current) => (current === started ? '' : current))
 }
