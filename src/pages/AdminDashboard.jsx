@@ -39,6 +39,8 @@ import { formatClassName } from '@/lib/formatClassName.js'
 const ROW_STRIPE = 'odd:bg-white even:bg-gray-100'
 import CustomLadderTool from '@/components/CustomLadderTool.jsx'
 
+const SHOW_SEND_TO_TEACHERS = false
+
 function HqTools({ year, month, monthPick }) {
   const { data, error, reload } = useLiveData(() => getHqVerify(), [])
   const { data: dedication, reload: reloadDedication } = useLiveData(() => getArmyDedication(), [])
@@ -1097,7 +1099,7 @@ export default function AdminDashboard() {
                   <p className="sh">Teacher Deadline Email</p>
                   <h3 className="font-display text-xl font-black text-navy">{notDoneHeading(clock.currentMonth)}</h3>
                 </div>
-                <Button variant="gold">✉ Send to teachers</Button>
+                {SHOW_SEND_TO_TEACHERS ? <Button variant="gold">✉ Send to teachers</Button> : null}
               </div>
               <NotDoneList classes={missing} />
               </div>
