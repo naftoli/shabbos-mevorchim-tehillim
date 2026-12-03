@@ -15,15 +15,25 @@ if ($method === 'POST' && $path === '/soldier/login') {
     if (!preg_match('/^\d+$/', $serial) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $dob)) {
         wwtcError('Enter a serial number and date of birth.', 422);
     }
+    // Ten wrong dates in 15 minutes, for this serial and for this address.
+    // A correct sign-in is not counted, so ordinary use does not fill the cap.
+    $tooMany = 'Too many tries. Please wait a few minutes and try again.';
+    $limitTries = function (bool $countFailure) use ($serial, $tooMany): void {
+        wwtcRateLimit('soldier-login-ip', 10, 900, '', $tooMany, $countFailure);
+        wwtcRateLimit('soldier-login-serial', 10, 900, $serial, $tooMany, $countFailure);
+    };
+    $limitTries(false);
     $stmt = $MASHPIA_DB->prepare(
         'SELECT user_id FROM users WHERE user_serial = :serial AND dob = :dob AND user_registered > 0 LIMIT 1'
     );
     $stmt->execute([':serial' => $serial, ':dob' => $dob]);
     if (!$stmt->fetch(PDO::FETCH_ASSOC)) {
+        $limitTries(true);
         wwtcError('No soldier matches that serial number and date of birth.', 401);
     }
     $kid = wwtcKidBySerial($serial);
     if (!$kid) {
+        $limitTries(true);
         wwtcError('No soldier matches that serial number and date of birth.', 401);
     }
     $token = wwtcIssueToken('kid', (int) $kid['user_id'], ['serial' => (string) $kid['user_serial']]);

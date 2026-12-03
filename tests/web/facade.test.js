@@ -37,6 +37,29 @@ test('verifyKid returns null on a 401 (bad serial/dob), not a throw', async () =
   assert.equal(await api.verifyKid('000', '2000-01-01'), null)
 })
 
+test('verifyKid shows the attempt limit on the soldier login page', async () => {
+  reset()
+  const message = 'Too many tries. Please wait a few minutes and try again.'
+  mock({ 'POST /soldier/login': { status: 429, body: { error: message } } })
+  await assert.rejects(
+    () => api.verifyKid('100001', '2015-01-01'),
+    (error) => {
+      assert.equal(error.message, message)
+      assert.equal(error.status, 429)
+      return true
+    },
+  )
+})
+
+test('a rate limit is not rewritten as a wrong date of birth', async () => {
+  reset()
+  mock({ 'POST /soldier/login': { status: 429, body: { error: 'Too many tries for that date of birth.' } } })
+  await assert.rejects(
+    () => api.verifyKid('100001', '2015-01-01'),
+    (error) => error.status === 429 && error.message === 'Too many tries for that date of birth.',
+  )
+})
+
 test('a 401 ends the session even when the token already expired (no Bearer sent)', async () => {
   reset()
   // A bearer can already be gone while the page still has a session, so
