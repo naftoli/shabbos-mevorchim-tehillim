@@ -41,7 +41,15 @@ function wwtcPlatoonRendererId(): string
     $cmd = function_exists('wwtcEnv')
         ? wwtcEnv('WWTC_PLATOON_RENDER_CMD', (string) getenv('WWTC_PLATOON_RENDER_CMD'))
         : (string) getenv('WWTC_PLATOON_RENDER_CMD');
-    return trim($cmd) !== '' ? 'command' : 'placeholder';
+    if (trim($cmd) !== '') {
+        return 'command';
+    }
+    // Same choice as wwtcRenderPlatoonGraphic(): Tab's finished posters when
+    // the blanks and fonts are in place. "placeholder" is only the stamped fallback.
+    if (function_exists('wwtcFinishedArtReady') && wwtcFinishedArtReady()) {
+        return 'finished-art';
+    }
+    return 'placeholder';
 }
 
 function wwtcPlatoonGraphicsDir(): string

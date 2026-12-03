@@ -224,6 +224,7 @@ if (!extension_loaded('gd')) {
 $stub = $dir . '/render-stub.php';
 file_put_contents($stub, "<?php\n\$job = json_decode(file_get_contents(\$argv[1]), true);\nfile_put_contents(\$job['outPath'], 'nope');\n");
 putenv('WWTC_PLATOON_RENDER_CMD=' . PHP_BINARY . ' ' . $stub);
+expect(wwtcPlatoonRendererId() === 'command', 'a configured command reports command even when the finished art is ready');
 $commandFailed = false;
 $commandMessage = '';
 try {
@@ -242,7 +243,26 @@ try {
 }
 putenv('WWTC_PLATOON_RENDER_CMD');
 expect($commandFailed && strpos($commandMessage, '1080') !== false, 'a command renderer must write a 1080×1080 PNG');
-expect(wwtcPlatoonRendererId() === 'placeholder', 'with no command configured the renderer is the placeholder');
+if (wwtcFinishedArtReady()) {
+    expect(wwtcPlatoonRendererId() === 'finished-art', 'when the finished poster art is in use the label is finished-art');
+} else {
+    expect(wwtcPlatoonRendererId() === 'placeholder', 'with no command and no finished art the label stays placeholder');
+}
+$blank = wwtcPlatoonBlankPath();
+$aside = $blank . '.wwtc-test-aside';
+$moved = is_file($blank) && rename($blank, $aside);
+try {
+    expect(!wwtcFinishedArtReady(), 'a missing poster blank means the finished art is not ready');
+    expect(wwtcPlatoonRendererId() === 'placeholder', 'the label stays placeholder when the job falls back');
+} finally {
+    if ($moved && is_file($aside)) {
+        rename($aside, $blank);
+    }
+}
+expect(!$moved || (is_file($blank) && !is_file($aside)), 'the poster blank is put back after the fallback check');
+if ($moved && wwtcFinishedArtReady()) {
+    expect(wwtcPlatoonRendererId() === 'finished-art', 'putting the poster blank back reports finished-art again');
+}
 
 expect(wwtcIsPlatoonGraphicsRoute('/platoon-graphics') === true, 'the public list is our route');
 expect(wwtcIsPlatoonGraphicsRoute('/platoon-graphics/school/61') === true, 'one school is our route');
