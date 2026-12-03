@@ -1,7 +1,7 @@
-// French is a static locale. The page does not call POST /translate.
+// French is the static sheet. Hebrew, Russian, and Italian use POST /translate.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -21,14 +21,14 @@ const {
 } = await import('../../src/lib/pageTranslate.js')
 const { FRENCH_ENTRY_COUNT } = await import('../../src/lib/i18n.js')
 
-test('french is left to right and english stays the default', () => {
+test('french is left to right and hebrew is right to left', () => {
   assert.deepEqual(htmlAttrsFor('fr'), { dir: 'ltr', lang: 'fr' })
   assert.deepEqual(htmlAttrsFor('en'), { dir: 'ltr', lang: 'en' })
-  assert.deepEqual(htmlAttrsFor('he'), { dir: 'ltr', lang: 'en' })
-  assert.deepEqual(TARGET_LANGS.map((item) => item.code), ['fr'])
+  assert.deepEqual(htmlAttrsFor('he'), { dir: 'rtl', lang: 'he' })
+  assert.deepEqual(TARGET_LANGS.map((item) => item.code), ['he', 'ru', 'it', 'fr'])
 })
 
-test('the language choice is remembered only as english or french', () => {
+test('the language choice is remembered for the site languages', () => {
   const box = new Map()
   const storage = {
     getItem: (key) => (box.has(key) ? box.get(key) : null),
@@ -39,11 +39,11 @@ test('the language choice is remembered only as english or french', () => {
   writeStoredLang(storage, 'fr')
   assert.equal(readStoredLang(storage), 'fr')
   writeStoredLang(storage, 'he')
-  assert.equal(readStoredLang(storage), 'en')
+  assert.equal(readStoredLang(storage), 'he')
   writeStoredLang(storage, 'ru')
-  assert.equal(readStoredLang(storage), 'en')
+  assert.equal(readStoredLang(storage), 'ru')
   writeStoredLang(storage, 'it')
-  assert.equal(readStoredLang(storage), 'en')
+  assert.equal(readStoredLang(storage), 'it')
   writeStoredLang(storage, 'es')
   assert.equal(readStoredLang(storage), 'en')
   writeStoredLang(storage, 'pt')
@@ -61,7 +61,13 @@ test('secrets and hebrew are not treated as copy to translate', () => {
 })
 
 test('the approved french sheet is used exactly', () => {
-  assert.equal(FRENCH_ENTRY_COUNT, 1038)
+  assert.equal(FRENCH_ENTRY_COUNT, 1048)
+  assert.equal(lookup('fr', 'Kapitelach'), 'Chapitres')
+  assert.equal(lookup('fr', 'Minutes'), 'Minutes')
+  assert.equal(lookup('fr', 'Pre 1A'), 'Pre-1A')
+  assert.equal(lookup('fr', 'Train by 12th'), "D'ici la 12e")
+  assert.equal(lookup('fr', 'Train by 5th'), "D'ici la 5e")
+  assert.equal(lookup('fr', '120 Min'), '120 min')
   assert.equal(lookup('en', 'Home'), 'Home')
   assert.equal(lookup('fr', 'Home'), 'Accueil')
   assert.equal(lookup('fr', 'How It Works'), 'Comment ça marche')
@@ -102,32 +108,22 @@ test('the approved french sheet is used exactly', () => {
   assert.equal(lookup('ru', 'Home'), 'Home')
 })
 
-test('the header offers english and french only', () => {
+test('the header offers every site language', () => {
   const layout = read('src/components/Layout.jsx')
   const buttons = read('src/components/LanguageSwitch.jsx') + read('src/lib/pageTranslate.js')
   assert.equal(layout.split('<LanguageSwitch').length - 1, 2)
-  assert.match(buttons, /label: 'French'/)
-  assert.match(buttons, /label: 'English'/)
-  assert.doesNotMatch(buttons, /label: 'Hebrew'|label: 'Russian'|label: 'Italian'|label: 'Spanish'|label: 'Portuguese'/)
+  for (const label of ['English', 'Hebrew', 'Russian', 'Italian', 'French']) {
+    assert.match(buttons, new RegExp(`label: '${label}'`))
+  }
 })
 
-test('the frontend does not call a translation service', () => {
-  const files = []
-  const walk = (dir) => {
-    for (const name of readdirSync(dir)) {
-      if (name === 'node_modules' || name === 'dist') continue
-      const path = join(dir, name)
-      if (statSync(path).isDirectory()) walk(path)
-      else if (/\.(js|jsx|php|mjs)$/.test(name)) files.push(path)
-    }
-  }
-  walk(join(root, 'src'))
-  walk(join(root, 'api'))
-  const bundled = files.map((path) => readFileSync(path, 'utf8')).join('\n')
-  assert.equal(bundled.includes('/translate'), false)
-  assert.equal(bundled.includes('translate.php'), false)
+test('french copy comes from the static sheet', () => {
+  const source = read('src/lib/pageTranslate.js')
+  const apply = source.slice(source.indexOf('export function applyLocale'))
+  const remoteAt = apply.indexOf('export function uniqueMissing')
+  const frenchOnly = remoteAt === -1 ? apply : apply.slice(0, remoteAt)
+  assert.equal(frenchOnly.includes('fetch('), false)
+  assert.equal(frenchOnly.includes('/translate'), false)
+  assert.match(source, /if \(!root \|\| lang !== 'fr'\) return/)
   assert.equal(read('src/lib/i18n.js').includes('WWTC_AI_KEY'), false)
-  assert.equal(read('src/lib/pageTranslate.js').includes('fetch('), false)
-  assert.equal(read('src/context/LanguageContext.jsx').includes('fetch('), false)
-  assert.equal(read('src/services/api.js').includes("'/translate'"), false)
 })

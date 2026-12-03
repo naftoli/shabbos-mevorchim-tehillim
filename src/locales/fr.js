@@ -1042,6 +1042,17 @@ export const FR_ENTRIES = [
   ["Your Virtual Commander is taking a quick break — please try again in a moment.", "Votre commandant virtuel fait une petite pause — veuillez réessayer dans un instant."],
   ["Your Virtual Commander's AI is not configured yet.", "L'IA de votre commandant virtuel n'est pas encore configurée."],
   ["Your Virtual Commander's realtime voice is not configured yet.", "La voix en temps réel de votre commandant virtuel n'est pas encore configurée."],
+  // How It Works ladder chart. Same words the rest of the sheet already uses.
+  ["Kapitelach", "Chapitres"],
+  ["Pre 1A", "Pre-1A"],
+  ["Train by 12th", "D'ici la 12e"],
+  ["Train by 11th", "D'ici la 11e"],
+  ["Train by 10th", "D'ici la 10e"],
+  ["Train by 9th", "D'ici la 9e"],
+  ["Train by 8th", "D'ici la 8e"],
+  ["Train by 7th", "D'ici la 7e"],
+  ["Train by 6th", "D'ici la 6e"],
+  ["Train by 5th", "D'ici la 5e"],
 ]
 
 export const FR_TEMPLATES = [

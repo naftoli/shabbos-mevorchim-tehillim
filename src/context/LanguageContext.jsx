@@ -1,16 +1,22 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { translatePage } from '@/services/api.js'
 import {
+  TARGET_LANGS,
   applyLocale,
   htmlAttrsFor,
   readStoredLang,
   restorePage,
+  translateDocument,
+  TRANSLATION_UNAVAILABLE,
   writeStoredLang,
 } from '@/lib/pageTranslate.js'
 
 // The language of the visible page. English is the site language.
-// French comes from the static locale. The choice is remembered in this browser.
+// French comes from the static sheet. Hebrew, Russian, and Italian come from
+// POST /translate. The choice is remembered after it actually lands.
 
 const LanguageContext = createContext(null)
+const REMOTE = new Set(TARGET_LANGS.map((item) => item.code).filter((code) => code !== 'fr'))
 
 function storage() {
   try { return globalThis.localStorage } catch { return null }
@@ -24,33 +30,96 @@ function applyAttrs(lang) {
 
 export function LanguageProvider({ children }) {
   const [lang, setLang] = useState(() => readStoredLang(storage()))
+  const [pending, setPending] = useState(false)
+  const [notice, setNotice] = useState('')
+  const cacheRef = useRef(new Map())
+  const keepNotice = useRef(false)
   const gen = useRef(0)
 
   const choose = useCallback((next) => {
-    setLang(next === 'fr' ? 'fr' : 'en')
+    keepNotice.current = false
+    setNotice('')
+    setLang(next === 'fr' || REMOTE.has(next) ? next : 'en')
   }, [])
 
   useEffect(() => {
     const mine = ++gen.current
+    const isCurrent = () => mine === gen.current
+    let observer
     let timer
-    applyAttrs(lang)
-    writeStoredLang(storage(), lang)
+    let running = false
+    let queued = false
+    let dead = false
 
-    const run = () => {
-      if (mine !== gen.current) return
+    restorePage()
+    applyAttrs(lang)
+
+    const fail = () => {
+      if (!isCurrent() || dead) return
+      dead = true
+      restorePage()
+      applyAttrs('en')
+      writeStoredLang(storage(), 'en')
+      keepNotice.current = true
+      setNotice(TRANSLATION_UNAVAILABLE)
+      setPending(false)
+      setLang('en')
+    }
+
+    const run = async () => {
+      if (!isCurrent() || dead) return
       if (lang === 'en') {
         restorePage()
         applyAttrs('en')
+        writeStoredLang(storage(), 'en')
+        setPending(false)
+        if (!keepNotice.current) setNotice('')
+        keepNotice.current = false
         return
       }
-      applyLocale(document.body, lang)
+      if (lang === 'fr') {
+        applyLocale(document.body, 'fr')
+        applyAttrs('fr')
+        writeStoredLang(storage(), 'fr')
+        setPending(false)
+        if (!keepNotice.current) setNotice('')
+        return
+      }
+      if (running) {
+        queued = true
+        return
+      }
+      running = true
+      try {
+        do {
+          queued = false
+          await translateDocument(
+            document.body,
+            lang,
+            cacheRef.current,
+            translatePage,
+            isCurrent,
+            () => { if (isCurrent()) setPending(true) },
+          )
+        } while (queued && isCurrent() && !dead)
+        if (!isCurrent() || dead) return
+        writeStoredLang(storage(), lang)
+        applyAttrs(lang)
+        setNotice('')
+        setPending(false)
+      } catch {
+        fail()
+      } finally {
+        running = false
+      }
     }
+
     run()
 
-    const observer = new MutationObserver(() => {
-      if (mine !== gen.current || lang === 'en') return
+    observer = new MutationObserver(() => {
+      if (!isCurrent() || dead || lang === 'en') return
       window.clearTimeout(timer)
-      timer = window.setTimeout(run, 30)
+      timer = window.setTimeout(() => { run() }, 40)
     })
     observer.observe(document.body, {
       subtree: true,
@@ -62,12 +131,13 @@ export function LanguageProvider({ children }) {
 
     return () => {
       gen.current += 1
-      observer.disconnect()
+      dead = true
+      observer?.disconnect()
       window.clearTimeout(timer)
     }
   }, [lang])
 
-  const value = useMemo(() => ({ lang, choose }), [lang, choose])
+  const value = useMemo(() => ({ lang, choose, pending, notice }), [lang, choose, pending, notice])
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>
 }
 

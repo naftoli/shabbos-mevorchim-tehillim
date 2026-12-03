@@ -57,6 +57,19 @@ require __DIR__ . '/routes/soldier.php';
 require __DIR__ . '/routes/admin.php';
 require __DIR__ . '/routes/speak.php';
 
+// Page copy into Hebrew, Russian, Italian, or French. Same Claude key as /chat.
+// No bearer token: the body is visible page text, never a serial or password.
+// French on the page also has a static sheet; this route is what Hebrew,
+// Russian, and Italian use, and what local dev answers from the stub.
+if ($method === 'POST' && $path === '/translate') {
+    require_once __DIR__ . '/translate.php';
+    $result = wwtcTranslateRequest(wwtcInput(), wwtcAiKey());
+    if (($result['status'] ?? 500) !== 200) {
+        wwtcError((string) ($result['error'] ?? 'Translation failed.'), (int) ($result['status'] ?? 500));
+    }
+    wwtcJson($result['body']);
+}
+
 // Perfect Platoon graphics (public download + staff office). Own routes only.
 if (wwtcDispatchPlatoonGraphics($method, $path)) {
     exit;

@@ -251,6 +251,10 @@ export const setKidLadder = (ladder) =>
 export const adminSetLadder = ({ schoolId, classId = null, kidId = null, ladder }) =>
   write('/admin/ladder', { method: 'PUT', body: { schoolId, classId, kidId, ladder }, as: 'admin' })
 
+// Public. No bearer token: page copy only, never a session, serial, or password.
+export const translatePage = (targetLang, content) =>
+  req('/translate', { method: 'POST', body: { targetLang, content } })
+
 export const getPublicPlatoonGraphics = (period) => req(`/platoon-graphics${periodQuery(period)}`)
 export const getOfficePlatoonGraphics = (period) => req(`/office/platoon-graphics${periodQuery(period)}`, { as: 'admin' })
 export const saveSchoolWhatsapp = (schoolId, whatsapp) =>

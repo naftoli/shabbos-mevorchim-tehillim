@@ -1,11 +1,18 @@
-// Visible-page French from the static locale. Nothing is fetched.
-// Serials, dates of birth, and passwords are left as written.
+// Visible-page language. French comes from the static sheet (nothing is fetched).
+// Hebrew, Russian, and Italian come from POST /translate. English is the site
+// language. Serials, dates of birth, and passwords are left as written.
 
 import { lookup, norm } from './i18n.js'
 
 export const TARGET_LANGS = [
+  { code: 'he', label: 'Hebrew' },
+  { code: 'ru', label: 'Russian' },
+  { code: 'it', label: 'Italian' },
   { code: 'fr', label: 'French' },
 ]
+
+export const TRANSLATE_CHUNK = 30
+export const TRANSLATION_UNAVAILABLE = "Translation isn't available right now. The page stays in English."
 
 export const LANG_STORAGE_KEY = 'wwtc.lang'
 
@@ -31,10 +38,16 @@ export function writeStoredLang(storage, lang) {
   try { storage.setItem(LANG_STORAGE_KEY, next) } catch { /* private mode */ }
 }
 
-// French stays left to right. English is the page language until a choice.
+// Hebrew is the only right-to-left language. French, Russian, and Italian stay
+// left to right. English is the page language until a choice.
 export function htmlAttrsFor(lang) {
-  if (lang === 'fr') return { dir: 'ltr', lang: 'fr' }
+  if (lang === 'he') return { dir: 'rtl', lang: 'he' }
+  if (lang === 'ru' || lang === 'it' || lang === 'fr') return { dir: 'ltr', lang }
   return { dir: 'ltr', lang: 'en' }
+}
+
+export function translationCacheKey(lang, text) {
+  return `${lang}\u0000${text}`
 }
 
 export function splitEdges(text) {
@@ -290,4 +303,110 @@ export function applyLocale(root, lang) {
     putCell(el, 'html', { lang, english, translated, read, write })
   }
   walk(root, lang)
+}
+
+export function uniqueMissing(cores, lang, cache) {
+  const out = []
+  const seen = new Set()
+  for (const core of cores) {
+    if (!shouldTranslateText(core)) continue
+    if (cache.has(translationCacheKey(lang, core))) continue
+    if (seen.has(core)) continue
+    seen.add(core)
+    out.push(core)
+  }
+  return out
+}
+
+function considerRemote(node, channel, read, write, lang, cache, pending) {
+  const current = read() ?? ''
+  const saved = cell(node, channel)
+  let english
+  if (saved && saved.lang === lang && current === saved.translated) return
+  if (saved && (current === saved.translated || current === saved.english)) english = saved.english
+  else english = current
+  const { lead, core, tail } = splitEdges(english)
+  if (!shouldTranslateText(core)) return
+  const hit = cache.get(translationCacheKey(lang, core))
+  if (typeof hit === 'string') {
+    const next = lead + hit + tail
+    if (current !== next) write(next)
+    putCell(node, channel, { lang, english, translated: next, read, write })
+    return
+  }
+  pending.push({ node, channel, read, write, lead, core, tail, english })
+}
+
+function walkRemote(root, lang, cache, pending) {
+  const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      return blocked(node.parentElement) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+    },
+  })
+  let node = walker.nextNode()
+  while (node) {
+    const textNode = node
+    considerRemote(textNode, 'text', () => textNode.nodeValue ?? '', (value) => { textNode.nodeValue = value }, lang, cache, pending)
+    node = walker.nextNode()
+  }
+  const marked = root.querySelectorAll('[placeholder], [aria-label], [alt], [title]')
+  marked.forEach((el) => {
+    if (blocked(el)) return
+    for (const name of ATTRS) {
+      if (!el.hasAttribute(name)) continue
+      const raw = el.getAttribute(name) ?? ''
+      if (!raw.trim()) continue
+      considerRemote(
+        el,
+        name,
+        () => el.getAttribute(name) ?? '',
+        (value) => el.setAttribute(name, value),
+        lang,
+        cache,
+        pending,
+      )
+    }
+  })
+}
+
+// Hebrew, Russian, and Italian. French stays on the static sheet.
+export async function translateDocument(root, lang, cache, fetchList, isCurrent = () => true, onRequest = () => {}) {
+  if (!root || lang === 'en' || lang === 'fr') return
+  prune()
+  const pending = []
+  walkRemote(root, lang, cache, pending)
+  const cores = uniqueMissing(pending.map((item) => item.core), lang, cache)
+  if (!cores.length || !isCurrent()) return
+  onRequest()
+  const translated = new Map()
+  for (let i = 0; i < cores.length; i += TRANSLATE_CHUNK) {
+    if (!isCurrent()) return
+    const chunk = cores.slice(i, i + TRANSLATE_CHUNK)
+    const data = await fetchList(lang, chunk)
+    const list = data?.translations
+    if (!Array.isArray(list) || list.length !== chunk.length) {
+      throw new Error(TRANSLATION_UNAVAILABLE)
+    }
+    chunk.forEach((core, n) => {
+      if (typeof list[n] !== 'string') throw new Error(TRANSLATION_UNAVAILABLE)
+      translated.set(core, list[n])
+      cache.set(translationCacheKey(lang, core), list[n])
+    })
+  }
+  if (!isCurrent()) return
+  for (const item of pending) {
+    const hit = translated.get(item.core) ?? cache.get(translationCacheKey(lang, item.core))
+    if (typeof hit !== 'string') continue
+    const next = item.lead + hit + item.tail
+    const now = item.read()
+    if (now !== item.english && now !== next) continue
+    if (now !== next) item.write(next)
+    putCell(item.node, item.channel, {
+      lang,
+      english: item.english,
+      translated: next,
+      read: item.read,
+      write: item.write,
+    })
+  }
 }
