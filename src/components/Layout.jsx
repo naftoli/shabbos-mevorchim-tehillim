@@ -6,7 +6,6 @@ import { VIRTUAL_COMMANDER_ENABLED } from '../lib/virtualCommander.js'
 import { asset } from '../lib/asset.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import LanguageSwitch from './LanguageSwitch.jsx'
-import { useLanguage } from '../context/LanguageContext.jsx'
 import { IS_DEMO } from '../lib/liveMode.js'
 
 const navItem = ({ isActive }) =>
@@ -21,7 +20,6 @@ const menuLink = ({ isActive }) =>
 
 export default function Layout({ children }) {
   const { isKid, isAdmin } = useAuth()
-  const { pending, notice } = useLanguage()
   const { pathname } = useLocation()
   const [params] = useSearchParams()
   useEffect(() => {
@@ -87,14 +85,8 @@ export default function Layout({ children }) {
           </nav>
         </div>
         <div className="border-t border-white/40">
-          <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 sm:px-6 sm:py-2.5 lg:px-10 2xl:max-w-[1612px] 2xl:pl-[46px] 2xl:pr-4">
+          <div className="mx-auto flex max-w-[1400px] flex-wrap items-center px-3 py-2 sm:px-6 sm:py-2.5 lg:px-10 2xl:max-w-[1612px] 2xl:pl-[46px] 2xl:pr-4">
             <LanguageSwitch />
-            {pending ? (
-              <span data-no-translate className="text-[12px] font-semibold text-navy">Translating…</span>
-            ) : null}
-            {notice ? (
-              <span data-no-translate role="status" className="text-[12px] font-semibold text-navy">{notice}</span>
-            ) : null}
           </div>
         </div>
         {/* Phone-only disclosure menu. */}
