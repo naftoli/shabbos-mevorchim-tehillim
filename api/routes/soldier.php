@@ -7,6 +7,8 @@ declare(strict_types=1);
  * Loaded by index.php with $method / $path set.
  */
 
+require_once __DIR__ . '/../virtualCommander.php';
+
 // ---- the signed-in soldier --------------------------------------------------
 
 if ($method === 'GET' && $path === '/me/progress') {
@@ -174,11 +176,20 @@ function wwtcGeneralAsk(string $key, string $model, string $system, array $messa
 }
 
 if ($method === 'POST' && ($path === '/realtime-session' || $path === '/realtime-session.php')) {
-    require_once __DIR__ . '/realtime-session.php';
+    if (!wwtcVirtualCommanderEnabled()) {
+        wwtcVirtualCommanderRefuse();
+        exit;
+    }
+    require_once __DIR__ . '/../realtime-session.php';
     wwtcHandleRealtimeSession();
+    exit;
 }
 
 if ($method === 'POST' && $path === '/chat') {
+    if (!wwtcVirtualCommanderEnabled()) {
+        wwtcVirtualCommanderRefuse();
+        exit;
+    }
     $in = wwtcInput();
     $message = trim((string) ($in['message'] ?? ''));
     if ($message === '') {

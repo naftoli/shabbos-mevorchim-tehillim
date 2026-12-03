@@ -17,7 +17,12 @@ declare(strict_types=1);
  *
  * This route does not use an API key. A missing espeak-ng (or a disabled
  * proc_open) returns 503, and the page keeps the greeting as text.
+ *
+ * While Your Virtual Commander is off (the default), the HTTP handler returns
+ * 404 and does not start eSpeak. See virtualCommander.php.
  */
+
+require_once __DIR__ . '/virtualCommander.php';
 
 /**
  * One shell-escaped command. Each token is quoted on its own so PHP 7.2
@@ -107,7 +112,19 @@ function wwtcSpeakWav(string $script): ?string
 
 function wwtcSpeakHttp(): void
 {
-    $raw = file_get_contents('php://input') ?: '';
+    if (!wwtcVirtualCommanderEnabled()) {
+        wwtcVirtualCommanderRefuse();
+        return;
+    }
+    wwtcSpeakRespond(file_get_contents('php://input') ?: '');
+}
+
+function wwtcSpeakRespond(string $raw): void
+{
+    if (!wwtcVirtualCommanderEnabled()) {
+        wwtcVirtualCommanderRefuse();
+        return;
+    }
     $in = json_decode($raw, true);
     $script = trim((string) (is_array($in) ? ($in['script'] ?? '') : ''));
     $why = wwtcSpeakReject($script);

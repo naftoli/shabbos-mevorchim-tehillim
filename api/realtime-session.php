@@ -13,9 +13,17 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/commander-prompt.php';
+require_once __DIR__ . '/virtualCommander.php';
 
 function wwtcHandleRealtimeSession(): void
 {
+    // Before the soldier check and before any OpenAI request. Bootstrap has
+    // already run on this path, so a define() in globals.php is visible.
+    if (!wwtcVirtualCommanderEnabled()) {
+        wwtcVirtualCommanderRefuse();
+        exit;
+    }
+
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     if ($method !== 'POST') {
         wwtcError('Use POST.', 405);
@@ -84,6 +92,8 @@ function wwtcHandleRealtimeSession(): void
 }
 
 if (PHP_SAPI !== 'cli' && isset($_SERVER['SCRIPT_FILENAME']) && @realpath((string) $_SERVER['SCRIPT_FILENAME']) === @realpath(__FILE__)) {
+    // Bootstrap loads globals.php first, so a define() there can turn the
+    // commander on. The handler then refuses before any OpenAI call when it is off.
     require __DIR__ . '/bootstrap.php';
     wwtcHandleRealtimeSession();
 }
