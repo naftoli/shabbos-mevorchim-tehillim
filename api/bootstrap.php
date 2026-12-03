@@ -568,11 +568,20 @@ function wwtcParentOwnsChild(int $adminId, int $userId): bool
     return (bool) $stmt->fetchColumn();
 }
 
-/** Per-IP cap for the handoff endpoints. Same idea as the Lulav API. */
-function wwtcRateLimit(string $bucket, int $limit, int $windowSeconds): void
+require_once __DIR__ . '/rateLimit.php';
+
+/**
+ * Cap sign-in attempts. Same idea as the Lulav API.
+ *
+ * With no $subject the cap is per client IP, which is what the handoff
+ * endpoints use. A $subject such as a serial number is capped on its own, so
+ * other addresses cannot keep guessing it. $charge false only looks. A correct
+ * soldier sign-in passes false, so earlier ordinary use does not fill the cap.
+ */
+function wwtcRateLimit(string $bucket, int $limit, int $windowSeconds, string $subject = '', string $message = '', bool $charge = true): void
 {
-    $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
-    $file = wwtcCacheDir() . '/rate-' . hash('sha256', $bucket . '|' . $ip) . '.json';
+    $ip = isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : 'unknown';
+    $file = wwtcCacheDir() . '/rate-' . hash('sha256', wwtcRateLimitIdentity($bucket, $ip, $subject)) . '.json';
     $handle = @fopen($file, 'c+');
     if (!$handle || !flock($handle, LOCK_EX)) {
         if ($handle) {
@@ -582,20 +591,17 @@ function wwtcRateLimit(string $bucket, int $limit, int $windowSeconds): void
     }
     $raw = stream_get_contents($handle);
     $state = $raw ? json_decode($raw, true) : null;
-    $now = time();
-    if (!is_array($state) || empty($state['started']) || $now - (int) $state['started'] >= $windowSeconds) {
-        $state = ['started' => $now, 'count' => 0];
+    $step = wwtcRateLimitAdvance($state, time(), $limit, $windowSeconds, $charge);
+    if (!empty($step['dirty'])) {
+        rewind($handle);
+        ftruncate($handle, 0);
+        fwrite($handle, (string) json_encode($step['state']));
+        fflush($handle);
     }
-    $state['count']++;
-    $blocked = $state['count'] > $limit;
-    rewind($handle);
-    ftruncate($handle, 0);
-    fwrite($handle, (string) json_encode($state));
-    fflush($handle);
     flock($handle, LOCK_UN);
     fclose($handle);
-    if ($blocked) {
-        wwtcError('Too many sign-in attempts. Please try again later.', 429);
+    if (!empty($step['blocked'])) {
+        wwtcError($message !== '' ? $message : 'Too many sign-in attempts. Please try again later.', 429);
     }
 }
 

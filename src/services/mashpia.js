@@ -128,6 +128,8 @@ export async function verifyKid(serial, dob) {
     return soldier
   } catch (error) {
     // A bad serial/dob is a "no match", not an error to surface.
+    // Too many tries has its own sentence and must reach the login page.
+    if (error.status === 429) throw error
     if (/no soldier|serial number|date of birth/i.test(error.message)) return null
     throw error
   }

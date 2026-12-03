@@ -20,6 +20,7 @@ and HTTP handlers live beside it:
 - `routes/reports.php` — army / base / platoon reports and not-completed
 - `routes/soldier.php` — progress, social, chat, self-report, own ladder
 - `routes/admin.php` — ladders, school year, dedications, custom ladders, overrides, flags
+- `virtualCommander.php` — server on/off switch for the commander endpoints
 - `speak.php` — eSpeak NG WAV for the commander (`POST /speak`)
 - `routes/speak.php` — the `/speak` route
 
@@ -218,6 +219,43 @@ Writes — admin (bearer from `POST /admin/login`):
 
 ## Your Virtual Commander (talking general)
 
+The commander is **off** on the server until you turn it on. The page already
+hides it (`VIRTUAL_COMMANDER_ENABLED` in `src/lib/virtualCommander.js`). These
+endpoints stay in the tree, and they refuse every request while the server
+switch is off:
+
+- `POST /chat` (Claude)
+- `POST /speak` (eSpeak NG — the commander's voice only)
+- `POST /realtime-session`, including a direct hit on `api/realtime-session.php` (OpenAI)
+
+The response is **404** with `{"error":"Not found."}`. Nothing is sent to
+Claude, eSpeak, or OpenAI.
+
+`POST /speak` is not used by read-aloud, Tehillim audio, or any other page.
+The only caller is the commander's `speak()` in `src/lib/speech.js`. Leaving
+this route closed does not change the rest of the site. Soldier reports,
+ladders, boards, and graphics do not go through these three routes.
+
+Turn the endpoints back on with one setting, `WWTC_VIRTUAL_COMMANDER`.
+`1`, `true`, `on`, or `yes` turns them on. Unset, `0`, or anything else stays
+off. Either of these works (the constant wins when it is set):
+
+```php
+// mashpia.com/includes/globals.php
+define('WWTC_VIRTUAL_COMMANDER', '1');
+```
+
+```
+SetEnv WWTC_VIRTUAL_COMMANDER 1
+```
+
+`putenv('WWTC_VIRTUAL_COMMANDER=1');` in that same globals file also works.
+`api/index.php` loads globals before the routes, and a direct request to
+`api/realtime-session.php` loads globals before it would call OpenAI. The
+local dev router answers `POST /speak` before that bootstrap, so on your own
+machine set the environment variable for that one path. Showing the commander
+on the page again is still the separate line in `src/lib/virtualCommander.js`.
+
 `POST /chat` — `{ message, history?, context? }` → `{ reply }`. Proxies to the
 Claude Messages API with a tightly scoped system prompt: Your Virtual Commander only answers
 about the child's Tehillim Club participation (progress, ladder, this month's
@@ -296,9 +334,16 @@ missing key returns **503** and does not log the soldier out.
 
 ### What Naftoli does on mashpia.com
 
+Deploying these files does not turn the voice call on. Set
+`WWTC_VIRTUAL_COMMANDER` to `1` as well (see the server switch above), and set
+`VIRTUAL_COMMANDER_ENABLED` back to `true` in `src/lib/virtualCommander.js`
+when the commander should show on the page. Until both are on, a request gets
+**404** and OpenAI is not called.
+
 1. Deploy these files with the app (the existing `/api/*` rewrite already sends
    them through `api/index.php`):
    - `api/realtime-session.php`
+   - `api/virtualCommander.php`
    - `api/commander-prompt.php`
    - `api/index.php` (the new route)
    - `src/data/kidQuestions.js` (the question sheet the prompt reads)
