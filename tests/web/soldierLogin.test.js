@@ -61,6 +61,24 @@ test('the first entry keeps each keystroke and does not clear the other field', 
   assert.equal(state.dob, '02/02/2016')
 })
 
+test('the attempt-limit message stays on the sign-in form', () => {
+  const message = 'Too many tries. Please wait a few minutes and try again.'
+  let state = typeDob(typeSerial(initialSoldierLogin(), '100001'), '01152015')
+  state = applySoldierLogin(state, { type: 'submit', error: '' })
+  state = applySoldierLogin(state, { type: 'submit', error: message })
+  assert.equal(state.error, message)
+  assert.equal(state.serial, '100001')
+  assert.equal(state.dob, '01/15/2015')
+  assert.equal(state.sealed, true)
+
+  const page = read('src/pages/KidLogin.jsx')
+  const auth = read('src/context/AuthContext.jsx')
+  assert.match(page, /error: err\.message/)
+  assert.match(page, /\{error\}/)
+  assert.match(auth, /await verifyKid\(serial, dob\)/)
+  assert.equal(auth.includes('catch'), false)
+})
+
 test('submit and waiting leave the serial number and date of birth on screen', () => {
   let state = typeDob(typeSerial(initialSoldierLogin(), '100001'), '01152015')
   state = applySoldierLogin(state, {
