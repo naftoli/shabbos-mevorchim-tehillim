@@ -27,20 +27,12 @@ declare(strict_types=1);
 //
 // Add -v when running it by hand to see what each run did.
 
-if (PHP_SAPI !== 'cli') {
-    echo "Run this from cron or a terminal, not from the web.\n";
-    exit(1);
-}
-
-// The legacy ShabbosMevorchim class loads its includes from
-// $_SERVER['DOCUMENT_ROOT'], which is empty under cron. Point it at public/.
-if (empty($_SERVER['DOCUMENT_ROOT'])) {
-    $_SERVER['DOCUMENT_ROOT'] = dirname(__DIR__, 3);
-}
+require __DIR__ . '/cron-launch.php';
+wwtcHandOffToCli();
 
 require dirname(__DIR__) . '/bootstrap.php';
 
-$warmVerbose = in_array('-v', $argv, true);
+$warmVerbose = in_array('-v', $argv ?? [], true);
 $warmStarted = microtime(true);
 $warmLines = [];
 $warmFailures = [];

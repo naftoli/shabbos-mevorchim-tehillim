@@ -1546,6 +1546,16 @@ function wwtcOfficeMarkSent(array $actor, $scope, array $period): void
 
 // ---- CLI ----
 
+/** php-cgi, which cPanel cron uses for ea-php72, does not define STDERR. */
+function wwtcCliErr(string $message): void
+{
+    if (defined('STDERR')) {
+        fwrite(STDERR, $message);
+        return;
+    }
+    echo $message;
+}
+
 function wwtcCliMakePlatoonGraphics(array $argv): int
 {
     $opts = wwtcGraphicsCliOptions($argv);
@@ -1553,7 +1563,7 @@ function wwtcCliMakePlatoonGraphics(array $argv): int
     if ($opts['month'] !== '') {
         $dates = wwtcMonthDatesForYear($year);
         if (!isset($dates[$opts['month']])) {
-            fwrite(STDERR, "Month {$opts['month']} is not on the {$year} campaign calendar. Adar I and Adar II are used only in a leap year; a non-leap year uses Adar.\n");
+            wwtcCliErr("Month {$opts['month']} is not on the {$year} campaign calendar. Adar I and Adar II are used only in a leap year; a non-leap year uses Adar.\n");
             return 1;
         }
         $month = $opts['month'];
@@ -1562,12 +1572,12 @@ function wwtcCliMakePlatoonGraphics(array $argv): int
         $jd = wwtcCurrentDate();
         $month = wwtcNormalizeCampaignMonth((string) wwtcMonthForDate($jd));
         if ($month === '') {
-            fwrite(STDERR, "Could not name the current Shabbos Mevorchim month.\n");
+            wwtcCliErr("Could not name the current Shabbos Mevorchim month.\n");
             return 1;
         }
     }
     if (!wwtcPlatoonGraphicsTablesReady()) {
-        fwrite(STDERR, "Platoon graphics storage is not installed. Run api/sql/wwtc_platoon_graphics.sql once on the mashpia database.\n");
+        wwtcCliErr("Platoon graphics storage is not installed. Run api/sql/wwtc_platoon_graphics.sql once on the mashpia database.\n");
         return 1;
     }
     $platoons = wwtcPerfectPlatoonRows($jd, $year);
@@ -1580,7 +1590,7 @@ function wwtcCliMakePlatoonGraphics(array $argv): int
         echo $topPlan['summary'] . "\n";
     }
     if ($topPlan['note'] !== '') {
-        fwrite(STDERR, $topPlan['note'] . "\n");
+        wwtcCliErr($topPlan['note'] . "\n");
     }
     if ($opts['dryRun'] && !$opts['rerender']) {
         foreach ($fresh as $platoon) {
@@ -1602,7 +1612,7 @@ function wwtcCliMakePlatoonGraphics(array $argv): int
             try {
                 wwtcBackgroundPathForMonth($month);
             } catch (RuntimeException $e) {
-                fwrite(STDERR, "Note: " . $e->getMessage() . "\n");
+                wwtcCliErr("Note: " . $e->getMessage() . "\n");
             }
         }
         return !empty($topPlan['error']) ? 1 : 0;
@@ -1613,13 +1623,13 @@ function wwtcCliMakePlatoonGraphics(array $argv): int
         try {
             $background = wwtcBackgroundPathForMonth($month);
         } catch (RuntimeException $e) {
-            fwrite(STDERR, $e->getMessage() . "\n");
+            wwtcCliErr($e->getMessage() . "\n");
             return 1;
         }
     }
     $dir = wwtcPlatoonGraphicsDir();
     if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
-        fwrite(STDERR, "Could not create the graphics directory {$dir}. Set WWTC_PLATOON_GRAPHICS_DIR to a writable folder outside the web root.\n");
+        wwtcCliErr("Could not create the graphics directory {$dir}. Set WWTC_PLATOON_GRAPHICS_DIR to a writable folder outside the web root.\n");
         return 1;
     }
     $logos = function_exists('wwtcSchoolLogos') ? wwtcSchoolLogos() : [];
@@ -1678,7 +1688,7 @@ function wwtcCliMakePlatoonGraphics(array $argv): int
             echo ($opts['rerender'] ? 'redrew ' : 'made ') . "{$schoolName} {$label} -> {$written} (" . wwtcPlatoonRendererId() . ")\n";
         } catch (Throwable $e) {
             $failed++;
-            fwrite(STDERR, "FAILED {$schoolName} {$className}: " . $e->getMessage() . "\n");
+            wwtcCliErr("FAILED {$schoolName} {$className}: " . $e->getMessage() . "\n");
         }
     }
     if ($targets) {
@@ -1695,38 +1705,38 @@ function wwtcCliImportPlatoonLedger(array $argv): int
 {
     $opts = wwtcGraphicsCliOptions($argv);
     if ($opts['file'] === '') {
-        fwrite(STDERR, "Pass --file=ledger.csv or --file=ledger.json\n\n" . wwtcPlatoonGraphicsUsage());
+        wwtcCliErr("Pass --file=ledger.csv or --file=ledger.json\n\n" . wwtcPlatoonGraphicsUsage());
         return 1;
     }
     if (!is_file($opts['file'])) {
-        fwrite(STDERR, "No ledger file at {$opts['file']}\n");
+        wwtcCliErr("No ledger file at {$opts['file']}\n");
         return 1;
     }
     $raw = file_get_contents($opts['file']);
     if ($raw === false) {
-        fwrite(STDERR, "Could not read {$opts['file']}\n");
+        wwtcCliErr("Could not read {$opts['file']}\n");
         return 1;
     }
     $parsed = wwtcParseLedgerDocument($raw, $opts['file']);
     foreach ($parsed['warnings'] as $warning) {
-        fwrite(STDERR, "Note: {$warning}\n");
+        wwtcCliErr("Note: {$warning}\n");
     }
     foreach ($parsed['errors'] as $error) {
-        fwrite(STDERR, "Line {$error['line']}: {$error['error']}\n");
+        wwtcCliErr("Line {$error['line']}: {$error['error']}\n");
     }
     if (!wwtcPlatoonGraphicsTablesReady()) {
-        fwrite(STDERR, "Platoon graphics storage is not installed. Run api/sql/wwtc_platoon_graphics.sql once on the mashpia database.\n");
+        wwtcCliErr("Platoon graphics storage is not installed. Run api/sql/wwtc_platoon_graphics.sql once on the mashpia database.\n");
         return 1;
     }
     $resolved = wwtcResolveLedgerSchools($parsed['rows'], wwtcEligibleSchools());
     foreach ($resolved['errors'] as $error) {
-        fwrite(STDERR, "Line {$error['line']}: {$error['error']}\n");
+        wwtcCliErr("Line {$error['line']}: {$error['error']}\n");
     }
     $inserted = 0;
     $skipped = 0;
     $dir = wwtcPlatoonGraphicsDir();
     if (!$opts['dryRun'] && !is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
-        fwrite(STDERR, "Could not create {$dir}\n");
+        wwtcCliErr("Could not create {$dir}\n");
         return 1;
     }
     foreach ($resolved['rows'] as $row) {
@@ -1761,11 +1771,11 @@ function wwtcCliImportPlatoonLedger(array $argv): int
             } elseif ($real && @copy($real, $dest)) {
                 $path = $dest;
             } else {
-                fwrite(STDERR, "Line {$row['line']}: could not copy {$row['file_path']} into the graphics directory. The row will still be recorded so it is not made again.\n");
+                wwtcCliErr("Line {$row['line']}: could not copy {$row['file_path']} into the graphics directory. The row will still be recorded so it is not made again.\n");
                 $path = '';
             }
         } elseif ($path !== '' && !is_file($path)) {
-            fwrite(STDERR, "Line {$row['line']}: file not found ({$path}). Recording the graphic anyway so the daily job will not make it again.\n");
+            wwtcCliErr("Line {$row['line']}: file not found ({$path}). Recording the graphic anyway so the daily job will not make it again.\n");
             $path = '';
         }
         $row['file_path'] = $path;

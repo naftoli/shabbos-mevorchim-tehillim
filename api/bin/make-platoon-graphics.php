@@ -13,10 +13,8 @@ declare(strict_types=1);
  * same place as The Race. Last month's files stay in the ledger.
  */
 
-if (PHP_SAPI !== 'cli') {
-    fwrite(STDERR, "Run this from cron or a terminal, not from the web.\n");
-    exit(1);
-}
+require __DIR__ . '/cron-launch.php';
+wwtcHandOffToCli();
 
 require dirname(__DIR__) . '/platoonGraphics.php';
 

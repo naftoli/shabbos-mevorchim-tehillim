@@ -12,10 +12,8 @@ declare(strict_types=1);
  *   php api/bin/import-platoon-graphics-ledger.php --file=ledger.json --dry-run
  */
 
-if (PHP_SAPI !== 'cli') {
-    fwrite(STDERR, "Run this from a terminal, not from the web.\n");
-    exit(1);
-}
+require __DIR__ . '/cron-launch.php';
+wwtcHandOffToCli();
 
 require dirname(__DIR__) . '/platoonGraphics.php';
 
