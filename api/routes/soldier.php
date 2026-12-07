@@ -344,6 +344,7 @@ if ($method === 'POST' && $path === '/me/report') {
         'id' => $userId,
         'name' => trim(($kid['first'] ?? '') . ' ' . ($kid['last'] ?? '')),
     ];
+    $missionMarkChanged = false;
     try {
         $MASHPIA_DB->beginTransaction();
         if ($plan['action'] === 'flag') {
@@ -371,7 +372,7 @@ if ($method === 'POST' && $path === '/me/report') {
             ], $kidActor);
             if ($plan['writeMark']) {
                 if (isset($tasksByGrid[WWTC_GRID_KAPITELACH])) {
-                    wwtcApplyMark($MASHPIA_DB, $userId, $date, $tasksByGrid[WWTC_GRID_KAPITELACH], $plan['kapitlach'], true, $missionQuota);
+                    $missionMarkChanged = wwtcApplyMark($MASHPIA_DB, $userId, $date, $tasksByGrid[WWTC_GRID_KAPITELACH], $plan['kapitlach'], true, $missionQuota);
                 }
                 if (isset($tasksByGrid[WWTC_GRID_MINUTES])) {
                     wwtcApplyMark($MASHPIA_DB, $userId, $date, $tasksByGrid[WWTC_GRID_MINUTES], $plan['minutes'], false);
@@ -380,7 +381,7 @@ if ($method === 'POST' && $path === '/me/report') {
         } else {
             wwtcSupersedeOpenFlag($MASHPIA_DB, $userId, (int) $date, $kidActor);
             if ($hasKap && isset($tasksByGrid[WWTC_GRID_KAPITELACH])) {
-                wwtcApplyMark($MASHPIA_DB, $userId, $date, $tasksByGrid[WWTC_GRID_KAPITELACH], $kapitlach, true, $missionQuota);
+                $missionMarkChanged = wwtcApplyMark($MASHPIA_DB, $userId, $date, $tasksByGrid[WWTC_GRID_KAPITELACH], $kapitlach, true, $missionQuota);
             }
             if ($hasMin && isset($tasksByGrid[WWTC_GRID_MINUTES])) {
                 wwtcApplyMark($MASHPIA_DB, $userId, $date, $tasksByGrid[WWTC_GRID_MINUTES], $minutes, false);
@@ -398,6 +399,10 @@ if ($method === 'POST' && $path === '/me/report') {
     // Counting marks feed the cached reports. A withheld flag does not.
     if ($plan['writeMark']) {
         wwtcAfterWrite();
+    }
+    // A mission mark added or removed can earn or lose a medal (after commit).
+    if ($missionMarkChanged) {
+        wwtcRefreshMedals($userId);
     }
 
     $progress = wwtcKidProgress(wwtcKidByUserId($userId) ?: $kid);

@@ -180,5 +180,23 @@ $db->missionMarkExists = true;
 wwtcApplyMark($db, 777, $DATE, $KAP, 20, true, 25);
 check('school year: below the sheet quota (above the task quantity) drops the mission mark', ran($db, 'DELETE FROM date_tasks_mission_marks'));
 
+// 11) The return value tells the caller to recount medals (wwtcRefreshMedals):
+//     true only when the mission mark was added or removed.
+$mission = ['date_tasks_mission_id' => 5, 'mission_name' => 'Tehillim', 'quantity' => 10];
+$db = new FakePDO(); $db->mission = $mission; $db->missionMarkExists = false;
+check('returns true when the mission mark is earned', wwtcApplyMark($db, 777, $DATE, $KAP, 40, true) === true);
+$db = new FakePDO(); $db->mission = $mission; $db->missionMarkExists = true;
+check('returns false when the mission mark was already there', wwtcApplyMark($db, 777, $DATE, $KAP, 40, true) === false);
+$db = new FakePDO(); $db->mission = $mission; $db->missionMarkExists = false;
+check('returns false below quota with no mission mark', wwtcApplyMark($db, 777, $DATE, $KAP, 5, true) === false);
+$db = new FakePDO(); $db->mission = $mission; $db->missionMarkExists = true;
+check('returns true when the mission mark is dropped', wwtcApplyMark($db, 777, $DATE, $KAP, 5, true) === true);
+$db = new FakePDO(); $db->mission = $mission;
+check('returns true when cleared to 0', wwtcApplyMark($db, 777, $DATE, $KAP, 0, true) === true);
+$db = new FakePDO();
+check('minutes never asks for a recount', wwtcApplyMark($db, 777, $DATE, $MIN, 90, false) === false);
+$db = new FakePDO(); $db->mission = null;
+check('no mission for the task: no recount', wwtcApplyMark($db, 777, $DATE, $KAP, 40, true) === false);
+
 echo "\n$tests checks, $failures failing\n";
 exit($failures === 0 ? 0 : 1);

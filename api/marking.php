@@ -25,8 +25,10 @@ if (!defined('WWTC_SUBJECT_ID')) {
  * $missionQuota replaces the task's own quantity as that quota — a school with its
  * own start month earns the mission on its sheet month's quota
  * (wwtcSoldierSheetQuota). Null keeps the task quantity.
+ * Returns true when it added or removed the mission mark, so the caller knows the
+ * soldier's medals need recounting (wwtcRefreshMedals) once the write commits.
  */
-function wwtcReconcileMissionMark(PDO $db, int $userId, int $date, int $taskId, int $val, bool $forceDelete, ?int $missionQuota = null): void
+function wwtcReconcileMissionMark(PDO $db, int $userId, int $date, int $taskId, int $val, bool $forceDelete, ?int $missionQuota = null): bool
 {
     $stmt = $db->prepare(
         'SELECT dtmm.date_tasks_mission_id, dtmm.mission_name, dt.quantity
@@ -37,7 +39,7 @@ function wwtcReconcileMissionMark(PDO $db, int $userId, int $date, int $taskId, 
     $stmt->execute([':tid' => $taskId]);
     $m = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$m) {
-        return;
+        return false;
     }
     $missionId = (int) $m['date_tasks_mission_id'];
     $quota = $missionQuota ?? (int) $m['quantity'];
@@ -45,7 +47,7 @@ function wwtcReconcileMissionMark(PDO $db, int $userId, int $date, int $taskId, 
     if ($forceDelete) {
         $db->prepare('DELETE FROM date_tasks_mission_marks WHERE user_id = :uid AND date_tasks_mission_id = :mid')
            ->execute([':uid' => $userId, ':mid' => $missionId]);
-        return;
+        return true; // may have removed one; a recount with no change is harmless
     }
 
     $has = $db->prepare('SELECT 1 FROM date_tasks_mission_marks WHERE user_id = :uid AND date_tasks_mission_id = :mid LIMIT 1');
@@ -59,10 +61,14 @@ function wwtcReconcileMissionMark(PDO $db, int $userId, int $date, int $taskId, 
                     subject_id = ' . WWTC_SUBJECT_ID . ', mission_name = :name, mark_date = :d
                 ON DUPLICATE KEY UPDATE mark_date = :d2'
         )->execute([':uid' => $userId, ':mid' => $missionId, ':name' => (string) $m['mission_name'], ':d' => $date, ':d2' => $date]);
-    } elseif ($val < $quota && $exists) {
+        return true;
+    }
+    if ($val < $quota && $exists) {
         $db->prepare('DELETE FROM date_tasks_mission_marks WHERE user_id = :uid AND date_tasks_mission_id = :mid')
            ->execute([':uid' => $userId, ':mid' => $missionId]);
+        return true;
     }
+    return false;
 }
 
 /**
@@ -70,9 +76,10 @@ function wwtcReconcileMissionMark(PDO $db, int $userId, int $date, int $taskId, 
  * the single-soldier path of mark_tehillim2.php. Delete-by-grid then insert: it
  * clears any existing mark on this grid for the date (any ladder) and writes the
  * one new mark, keeping the kapitelach mission mark in sync. Runs inside the
- * caller's transaction.
+ * caller's transaction. Returns true when the mission mark was added or removed:
+ * the caller then runs wwtcRefreshMedals() for the soldier AFTER committing.
  */
-function wwtcApplyMark(PDO $db, int $userId, int $date, array $task, int $val, bool $isKapitlach, ?int $missionQuota = null): void
+function wwtcApplyMark(PDO $db, int $userId, int $date, array $task, int $val, bool $isKapitlach, ?int $missionQuota = null): bool
 {
     $gridId = (int) $task['grid_id'];
 
@@ -106,6 +113,7 @@ function wwtcApplyMark(PDO $db, int $userId, int $date, array $task, int $val, b
         // Reconcile this grid's mission mark against the new value; clearing to 0
         // force-deletes it. A mark left on a ladder the soldier moved off is cleaned
         // up by the reconcile cron (reconcile_tehillim_missions.php).
-        wwtcReconcileMissionMark($db, $userId, $date, (int) $task['date_task_id'], $val, $val === 0, $missionQuota);
+        return wwtcReconcileMissionMark($db, $userId, $date, (int) $task['date_task_id'], $val, $val === 0, $missionQuota);
     }
+    return false;
 }

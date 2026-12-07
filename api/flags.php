@@ -340,6 +340,7 @@ function wwtcReviewStoredFlag(int $entryId, string $action, array $actor): array
         return ['ok' => false, 'status' => 409, 'error' => 'There is no Tehillim mission for that month anymore.'];
     }
 
+    $missionMarkChanged = false;
     try {
         $MASHPIA_DB->beginTransaction();
         $fresh = wwtcFlagById($entryId);
@@ -351,7 +352,7 @@ function wwtcReviewStoredFlag(int $entryId, string $action, array $actor): array
         if (isset($tasks[WWTC_GRID_KAPITELACH])) {
             // A school with its own start month earns the mission on its sheet month's quota.
             $sheetQuota = function_exists('wwtcSoldierSheetQuota') ? wwtcSoldierSheetQuota($kid, $date) : null;
-            wwtcApplyMark($MASHPIA_DB, (int) $kid['user_id'], $date, $tasks[WWTC_GRID_KAPITELACH], (int) $plan['applyKapitlach'], true,
+            $missionMarkChanged = wwtcApplyMark($MASHPIA_DB, (int) $kid['user_id'], $date, $tasks[WWTC_GRID_KAPITELACH], (int) $plan['applyKapitlach'], true,
                 $sheetQuota !== null ? $sheetQuota['kap'] : null);
         }
         if (isset($tasks[WWTC_GRID_MINUTES])) {
@@ -371,6 +372,10 @@ function wwtcReviewStoredFlag(int $entryId, string $action, array $actor): array
 
     if (function_exists('wwtcAfterWrite')) {
         wwtcAfterWrite();
+    }
+    // A mission mark added or removed can earn or lose a medal (after commit).
+    if ($missionMarkChanged && function_exists('wwtcRefreshMedals')) {
+        wwtcRefreshMedals((int) $kid['user_id']);
     }
     $saved = wwtcFlagById($entryId);
     $decisions = $saved ? wwtcFlagDecisions($MASHPIA_DB, [$entryId]) : [];

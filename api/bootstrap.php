@@ -276,6 +276,36 @@ function wwtcAfterWrite(): void
     wwtcFlushFileCache();
 }
 
+/**
+ * Recount a soldier's medals and rank after their Tehillim mission mark changed
+ * (wwtcApplyMark returned true). Medals are stored rows (medal_marks), written
+ * only by medal_updater, so without this a kid who reaches a medal through the
+ * Tehillim app never gets it. Same calls as api/missions/mark.php.
+ *
+ * Call it AFTER the PDO transaction commits: the legacy updaters use the separate
+ * mysql_* connection and would not see uncommitted marks. A failure here is
+ * logged and never fails the save; the next mark through any path recounts.
+ */
+function wwtcRefreshMedals(int $userId): void
+{
+    if ($userId <= 0 || !function_exists('mysql_query')) {
+        return;
+    }
+    ob_start(); // the legacy updaters can print (or die) on a SQL error
+    try {
+        require_once WWTC_PUBLIC_ROOT . '/classes/medal_updater.php';
+        require_once WWTC_PUBLIC_ROOT . '/classes/rank_updater.php';
+        (new medal_updater())->update_medal_two($userId);
+        (new rank_updater())->update_rank_two($userId);
+    } catch (\Throwable $e) {
+        error_log('WWTC medal refresh failed for user ' . $userId . ': ' . $e->getMessage());
+    }
+    $stray = (string) ob_get_clean();
+    if ($stray !== '') {
+        error_log('WWTC medal refresh output for user ' . $userId . ': ' . trim($stray));
+    }
+}
+
 function wwtcCached(string $key, callable $producer, ?int $ttl = null)
 {
     $ttl = $ttl ?? wwtcCacheTtl();
