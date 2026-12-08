@@ -890,6 +890,19 @@ function wwtcReport(?int $jd = null, ?int $year = null): ShabbosMevorchim
     return $byDate[$key];
 }
 
+/**
+ * A new ShabbosMevorchim set up like wwtcReport(), for one school's report.
+ * Not shared: setStudentResults() merges each school into the object, so a
+ * shared instance carries earlier schools' soldiers into the next one.
+ */
+function wwtcSchoolReport(int $jd, int $year): ShabbosMevorchim
+{
+    $obj = new ShabbosMevorchim($year);
+    $obj->setUseLiveData(true);
+    $obj->setReportDates($jd);
+    return $obj;
+}
+
 /** English month => jd for one campaign year. */
 function wwtcMonthDatesForYear(int $year): array
 {

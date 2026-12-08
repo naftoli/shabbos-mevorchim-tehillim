@@ -186,19 +186,35 @@ function wwtcSchoolDataRaw(int $schoolId, ?int $date = null, ?int $year = null):
     $year = $year ?: wwtcYear();
     $date = $date ?? wwtcCurrentDate();
     return wwtcCached("school_data.$year.$schoolId.$date", static function () use ($schoolId, $date, $year) {
-    $report = wwtcReport($date, $year);
-    $report->setSchool($schoolId);
-    $report->setSchoolResults($schoolId);
-    $report->setClassResults();
-    $report->setStudentResults($schoolId, $date);
+        // A fresh engine, not the shared wwtcReport(): setStudentResults() merges
+        // every school it has seen into the object, so a request that already
+        // built another school (army overlays, notify, a stale-cache refresh)
+        // would hand that school's soldiers to this one, and the file cache
+        // would keep them.
+        $report = wwtcSchoolReport($date, $year);
+        $report->setSchool($schoolId);
+        $report->setSchoolResults($schoolId);
+        $report->setClassResults();
+        $report->setStudentResults($schoolId, $date);
+        return wwtcSchoolDataFromEngine(
+            (array) $report->getClasses(),                                // [class_id => ['grade','teacher']]
+            $report->getClassResults()['Kapitelach'][$date] ?? [],         // [class_id => goal]
+            $report->getClassDoneResults()['Kapitelach'][$date] ?? [],     // [class_id => done]
+            (array) $report->getStudentResults(),                         // [date][class][uid][key] = quota
+            (array) $report->getStudentDoneResults(),                     // [date][class][uid][key] = done
+            (array) $report->getUsers(),                                  // [uid => "First Last"]
+            $date
+        );
+    });
+}
 
-    $meta = (array) $report->getClasses();                 // [class_id => ['grade','teacher']]
-    $classQuota = $report->getClassResults()['Kapitelach'][$date] ?? [];      // [class_id => goal]
-    $classDone = $report->getClassDoneResults()['Kapitelach'][$date] ?? [];   // [class_id => done]
-    $quotaRows = (array) $report->getStudentResults();     // [date][class][uid][key] = quota
-    $doneRows = (array) $report->getStudentDoneResults();  // [date][class][uid][key] = done
-    $names = (array) $report->getUsers();                  // [uid => "First Last"]
-
+/**
+ * School classes and soldier rows from the engine's arrays. Only classes in
+ * $meta (the school's own, from setClasses) are read, so soldiers from any
+ * other school left in the student arrays are dropped.
+ */
+function wwtcSchoolDataFromEngine(array $meta, array $classQuota, array $classDone, array $quotaRows, array $doneRows, array $names, int $date): array
+{
     // Per-soldier rows + per-class size/met counts (student level). Minutes are
     // summed here too (setStudentResults populates the 'Minutes' key alongside
     // 'Kapitelach' unless forScreen is set, which it is not), so the school's
@@ -212,7 +228,10 @@ function wwtcSchoolDataRaw(int $schoolId, ?int $date = null, ?int $year = null):
     $minQuota = 0;
     $minDone = 0;
     foreach (($quotaRows[$date] ?? []) as $classId => $usersByKey) {
-        $m = $meta[$classId] ?? ['grade' => '', 'teacher' => ''];
+        if (!isset($meta[$classId])) {
+            continue;
+        }
+        $m = $meta[$classId];
         foreach ($usersByKey as $uid => $byKey) {
             $q = (int) ($byKey['Kapitelach'] ?? 0);
             $d = (int) ($doneRows[$date][$classId][$uid]['Kapitelach'] ?? 0);
@@ -276,7 +295,6 @@ function wwtcSchoolDataRaw(int $schoolId, ?int $date = null, ?int $year = null):
         'minutes' => $minDone,
         'minutesQuota' => $minQuota,
     ];
-    });
 }
 
 /**
