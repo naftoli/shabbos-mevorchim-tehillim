@@ -3,13 +3,15 @@
 declare(strict_types=1);
 
 /**
- * Per-month Perfect Platoon background art.
+ * Placeholder Perfect Platoon backgrounds.
  *
- * The month header is painted into the background, so each campaign month
- * needs its own file. Paths are relative to this directory. Drop Sholem's
- * files in api/platoon-graphics/backgrounds/ (or point
- * WWTC_PLATOON_BACKGROUNDS_DIR at the folder that holds them). The job
- * refuses to draw a graphic when the file for that month is missing.
+ * The posters that ship are drawn on the month-less blanks in
+ * public/graphics/. Those keep "שבת מברכים"; the renderer paints the
+ * Hebrew month for the graphic being made. This map is only the older
+ * placeholder path, used when those blanks are missing. Paths are relative
+ * to this directory. Drop files in api/platoon-graphics/backgrounds/ (or
+ * point WWTC_PLATOON_BACKGROUNDS_DIR at the folder that holds them). The
+ * placeholder job refuses to draw when the file for that month is missing.
  *
  * Adar, Adar I, and Adar II are three different keys. A non-leap year uses
  * Adar. A leap year uses Adar I and Adar II, each with its own art.

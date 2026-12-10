@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { asset } from '@/lib/asset.js'
 import layout from '@/lib/graphicLayout.json'
+import { fitGraphicMonth, HEBREW_FONT } from '@/lib/graphicMonth.js'
 import {
   DISPLAY_FONT as DISPLAY,
   GRAPHIC_SIDE,
@@ -17,7 +18,11 @@ function useGraphicFonts() {
     const fonts = typeof document !== 'undefined' && document.fonts
     if (!fonts?.load) return undefined
     let cancel = false
-    Promise.all([fonts.load(`120px ${DISPLAY}`), fonts.load(`italic 80px ${ITALIC}`)])
+    Promise.all([
+      fonts.load(`120px ${DISPLAY}`),
+      fonts.load(`italic 80px ${ITALIC}`),
+      fonts.load(`700 70px ${HEBREW_FONT}`),
+    ])
       .catch(() => null)
       .then(() => {
         if (!cancel) setReady(1)
@@ -69,6 +74,41 @@ function GraphicWords({ box, text, fontFamily, scaleX, upper, capFraction, color
   )
 }
 
+function GraphicMonth({ month }) {
+  const fontsReady = useGraphicFonts()
+  const paint = useMemo(
+    () => fitGraphicMonth(month),
+    // fontsReady repeats the fit after FbTkuma replaces the fallback font.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [month, fontsReady],
+  )
+  if (!paint) return null
+  return (
+    <svg
+      className="absolute inset-0 h-full w-full"
+      viewBox={`0 0 ${GRAPHIC_SIDE} ${GRAPHIC_SIDE}`}
+      aria-hidden="true"
+      style={{ overflow: 'visible', pointerEvents: 'none' }}
+    >
+      <text
+        x={paint.right}
+        y={paint.baseline}
+        fill={paint.color}
+        textAnchor="start"
+        direction="rtl"
+        style={{
+          fontFamily: `${HEBREW_FONT}, "Times New Roman", serif`,
+          fontWeight: 700,
+          fontSize: `${paint.size}px`,
+          direction: 'rtl',
+        }}
+      >
+        {paint.text}
+      </text>
+    </svg>
+  )
+}
+
 function logoStyle(box) {
   return {
     left: `${box.x * 100}%`,
@@ -78,7 +118,8 @@ function logoStyle(box) {
   }
 }
 
-// Tab's square, with only the school logo and the words that change per school.
+// Tab's square. The blank keeps the border and "שבת מברכים"; the month,
+// the school name, the class, and the logo are drawn for this graphic.
 export default function MonthGraphicArt({ school, graphic, month, year }) {
   const fontsReady = useGraphicFonts()
   const top = graphic?.kind === 'top10'
@@ -110,6 +151,7 @@ export default function MonthGraphicArt({ school, graphic, month, year }) {
       {background ? (
         <img src={background} alt="" className="absolute inset-0 h-full w-full" draggable="false" />
       ) : null}
+      <GraphicMonth month={month} />
       {top ? (
         <GraphicWords
           box={nameBox}

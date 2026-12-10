@@ -187,6 +187,35 @@ if (wwtcFinishedArtReady() && function_exists('imagettftext')) {
     ]);
     $hugeInfo = getimagesize($huge);
     expect($hugeInfo && $hugeInfo[0] === 1080, 'a very long school name still writes the square');
+    $paintMonth = static function ($month, $file) use ($dir) {
+        return wwtcRenderFinishedGraphic([
+            'kind' => 'platoon',
+            'classLabel' => 'Kitah Alef',
+            'schoolName' => 'Cheder Menachem',
+            'logoPath' => '',
+            'month' => $month,
+            'outPath' => $dir . '/' . $file,
+        ]);
+    };
+    $kislev = $paintMonth('Kislev', 'kislev.png');
+    $teves = $paintMonth('Teves', 'teves.png');
+    $shvat = $paintMonth('Shvat', 'shvat.png');
+    $shevat = $paintMonth('Shevat', 'shevat.png');
+    $adar = $paintMonth('Adar II', 'adar-ii.png');
+    expect(md5_file($kislev) !== md5_file($teves), 'Kislev and Teves are different posters');
+    expect(md5_file($shvat) === md5_file($shevat), 'Shevat is drawn as Shvat');
+    expect(md5_file($adar) !== md5_file($kislev), 'Adar II is not left as Kislev');
+    $posterBlue = static function ($path, $x, $y) {
+        $im = imagecreatefrompng($path);
+        $c = imagecolorat($im, $x, $y);
+        imagedestroy($im);
+        return [($c >> 16) & 255, ($c >> 8) & 255, $c & 255] === [32, 136, 200];
+    };
+    expect($posterBlue($kislev, 460, 150), 'Kislev is painted in the header blue');
+    expect($posterBlue($teves, 460, 150), 'Teves is painted in the header blue');
+    expect($posterBlue($shvat, 460, 150), 'Shvat is painted in the header blue');
+    expect($posterBlue($adar, 460, 150), 'Adar II is painted in the header blue');
+    expect($posterBlue($kislev, 349, 150) && !$posterBlue($teves, 349, 150), 'Teves stays to the right of the wider Kislev letters');
     unset($tie);
 }
 
