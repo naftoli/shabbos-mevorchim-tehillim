@@ -38,9 +38,76 @@ expect(wwtcKitahLabel('9') === null, 'grade 9 has no Kitah label');
 expect(wwtcKitahLabel('') === null, 'a blank grade has no Kitah label');
 expect(wwtcPlatoonClassLabel('5', '5-B') === 'Kitah Hei-B', 'a section is kept on the Kitah label');
 expect(wwtcPlatoonClassLabel('pre1a', 'pre1a-A') === 'pre1a-A', 'Pre-1A keeps its own class name');
+expect(wwtcPlatoonClassLabel('4', '4-Boys') === 'Kitah Daled-Boys', 'a one-word section keeps the hyphen');
+expect(wwtcPlatoonClassLabel('1', '1-Minis') === 'Kitah Alef-Minis', '1-Minis was already a one-word section');
+expect(wwtcPlatoonClassLabel('Pre1a', 'Pre1a-Boys') === 'pre1a-Boys', 'Pre1a-Boys keeps its class name');
 expect(wwtcNormalizeClassParts('Kitah Hei-B', '')['className'] === '5-B', 'Kitah Hei-B is the same class as 5-B');
 expect(wwtcNormalizeClassParts('1-A', '1')['className'] === '1-A', '1-A stays 1-A');
 expect(wwtcNormalizeClassParts('Hei B', '')['grade'] === '5', 'Hei B is grade 5');
+expect(wwtcNormalizeClassParts('4-Boys', '4')['className'] === '4-Boys', '4-Boys stays 4-Boys');
+
+$sectionLabels = [
+    '1-Minis 1' => 'Kitah Alef · Minis',
+    '2-Boys 2' => 'Kitah Beis · Boys',
+    '2-Minis 2' => 'Kitah Beis · Minis',
+    '3-Minis 3' => 'Kitah Gimmel · Minis',
+    '5-Juniors 5' => 'Kitah Hei · Juniors',
+    '6-Juniors 6' => 'Kitah Vov · Juniors',
+    '7-Boys 7' => 'Kitah Zayin · Boys',
+];
+foreach ($sectionLabels as $className => $label) {
+    expect(wwtcPlatoonClassLabel('', $className) === $label, "{$className} prints {$label}");
+    expect(wwtcPlatoonClassLabel((string) $className[0], $className) === $label, "{$className} prints the same label when the grade is passed in");
+}
+expect(wwtcPlatoonClassLabel('Pre1a', 'Pre1a-Kindergarten Boys') === 'Kindergarten Boys', 'Pre1a-Kindergarten Boys keeps Kindergarten Boys');
+expect(wwtcPlatoonClassLabel('pre1a', 'Pre1a-Kindergarten Boys') === 'Kindergarten Boys', 'the same Pre1a label when the grade is pre1a');
+expect(wwtcNormalizeClassParts('1-Minis 1', '1')['className'] === '1-Minis', 'the trailing grade number is not part of the section');
+expect(wwtcNormalizeClassParts('2-Boys 2', '2')['section'] === 'Boys', '2-Boys 2 keeps Boys');
+expect(wwtcNormalizeClassParts('2-Minis 2', '2')['section'] === 'Minis', '2-Minis 2 keeps Minis');
+expect(wwtcNormalizeClassParts('Pre1a-Kindergarten Boys', 'Pre1a')['section'] === 'Kindergarten Boys', 'both Kindergarten and Boys stay on the section');
+expect(wwtcPlatoonClassLabel('5', 'הרב גולד') === 'הרב גולד', 'a Hebrew teacher name is not replaced by the bare grade');
+expect(wwtcPlatoonClassLabel('5', '5-הרב גולד') === 'Kitah Hei · הרב גולד', 'a Hebrew section stays on the Kitah label');
+expect(wwtcPlatoonLedgerClassName('Kitah Hei-B', '') === '5-B', 'a one-word Kitah name still stores the canonical class');
+expect(wwtcPlatoonLedgerClassName('1-Minis 1', '1') === '1-Minis 1', '1-Minis 1 is stored whole so the label does not turn into a hyphen');
+expect(wwtcPlatoonClassLabel('1', wwtcPlatoonLedgerClassName('1-Minis 1', '1')) === 'Kitah Alef · Minis', 'the stored Minis name still prints Minis');
+
+$boysKey = wwtcPlatoonGraphicKey(['schoolId' => 61, 'className' => '2-Boys 2', 'grade' => '2', 'year' => 5786, 'month' => 'Kislev']);
+$minisKey = wwtcPlatoonGraphicKey(['schoolId' => 61, 'className' => '2-Minis 2', 'grade' => '2', 'year' => 5786, 'month' => 'Kislev']);
+expect($boysKey !== $minisKey, '2-Boys 2 and 2-Minis 2 are two graphics');
+expect(
+    wwtcPlatoonGraphicKey(['schoolId' => 61, 'className' => '2-Boys 2', 'grade' => '2', 'year' => 5786, 'month' => 'Kislev'])
+        === wwtcPlatoonGraphicKey(['schoolId' => 61, 'className' => '2-Boys', 'grade' => '2', 'year' => 5786, 'month' => 'Kislev']),
+    'a trailing grade number does not open a second graphic for the same section'
+);
+$hebrewA = wwtcPlatoonGraphicKey(['schoolId' => 61, 'className' => '5-הרב א', 'grade' => '5', 'year' => 5786, 'month' => 'Kislev']);
+$hebrewB = wwtcPlatoonGraphicKey(['schoolId' => 61, 'className' => '5-הרב ב', 'grade' => '5', 'year' => 5786, 'month' => 'Kislev']);
+expect($hebrewA !== $hebrewB, 'two Hebrew teacher names in one grade do not share a graphic');
+$queued = wwtcNewPlatoonJobs([
+    ['schoolId' => 61, 'className' => '2-Boys 2', 'grade' => '2'],
+    ['schoolId' => 61, 'className' => '2-Minis 2', 'grade' => '2'],
+], [], 5786, 'Kislev');
+expect(count($queued) === 2, 'the nightly job queues both same-grade sections');
+$fileBoys = wwtcPlatoonGraphicFilename(['schoolId' => 61, 'className' => '2-Boys 2', 'grade' => '2', 'month' => 'Kislev', 'year' => 5786]);
+$fileMinis = wwtcPlatoonGraphicFilename(['schoolId' => 61, 'className' => '2-Minis 2', 'grade' => '2', 'month' => 'Kislev', 'year' => 5786]);
+expect($fileBoys !== $fileMinis, 'Boys and Minis are written to different files');
+expect(
+    wwtcPlatoonGraphicFilename(['schoolId' => 61, 'className' => '5-B', 'grade' => '5', 'month' => 'Kislev', 'year' => 5786]) === '5786-kislev-61-5-b.png',
+    'a one-letter section keeps its file name'
+);
+$fileHebrewA = wwtcPlatoonGraphicFilename(['schoolId' => 61, 'className' => '5-הרב א', 'grade' => '5', 'month' => 'Kislev', 'year' => 5786]);
+$fileHebrewB = wwtcPlatoonGraphicFilename(['schoolId' => 61, 'className' => '5-הרב ב', 'grade' => '5', 'month' => 'Kislev', 'year' => 5786]);
+expect($fileHebrewA !== $fileHebrewB, 'two Hebrew sections do not share a file');
+$shown = wwtcPublicSchoolsFromRows([
+    ['id' => 1, 'school_id' => 61, 'school_name' => 'Sample', 'class_name' => '2-Boys 2', 'grade' => '2', 'file_path' => ''],
+    ['id' => 2, 'school_id' => 61, 'school_name' => 'Sample', 'class_name' => '2-Minis 2', 'grade' => '2', 'file_path' => ''],
+    ['id' => 3, 'school_id' => 61, 'school_name' => 'Sample', 'class_name' => 'Pre1a-Kindergarten Boys', 'grade' => 'pre1a', 'file_path' => ''],
+], []);
+$shownLabels = [];
+foreach ($shown[0]['graphics'] as $graphic) {
+    $shownLabels[] = $graphic['classLabel'];
+}
+sort($shownLabels);
+expect($shownLabels === ['Kindergarten Boys', 'Kitah Beis · Boys', 'Kitah Beis · Minis'], 'the public page uses the same section labels');
 
 expect(wwtcNormalizeCampaignMonth('Adar I') === 'Adar I', 'Adar I stays Adar I');
 expect(wwtcNormalizeCampaignMonth('Adar II') === 'Adar II', 'Adar II stays Adar II');
