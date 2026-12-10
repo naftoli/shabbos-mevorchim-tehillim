@@ -484,8 +484,16 @@ function wwtcPlatoonGraphicFilename(array $job): string
     $month = strtolower(str_replace(' ', '-', wwtcNormalizeCampaignMonth((string) ($job['month'] ?? ''))));
     $class = strtolower((string) preg_replace('/[^a-z0-9]+/i', '-', $parts['className']));
     $class = trim($class, '-');
+    if ($class === '') {
+        $class = 'platoon';
+    }
+    // Hebrew (and any other non-ascii section) would otherwise slug to the
+    // grade alone, so two teacher-named classes would share one file.
+    if (preg_match('/[^A-Za-z0-9 \-]/', $parts['className'])) {
+        $class .= '-' . substr(sha1(strtolower($parts['className'])), 0, 8);
+    }
     $school = preg_replace('/\D+/', '', (string) ($job['schoolId'] ?? '0'));
-    return ($job['year'] ?? '0') . '-' . $month . '-' . $school . '-' . ($class !== '' ? $class : 'platoon') . '.png';
+    return ($job['year'] ?? '0') . '-' . $month . '-' . $school . '-' . $class . '.png';
 }
 
 function wwtcLocalLogoPath(?string $url): ?string
@@ -975,7 +983,10 @@ function wwtcBuildLedgerRow(array $fields, int $line): array
         'school_id' => $schoolId > 0 ? $schoolId : 0,
         'school_name' => trim((string) ($fields['school_name'] ?? '')),
         'class_id' => (int) ($fields['class_id'] ?? 0),
-        'class_name' => $parts['className'],
+        'class_name' => wwtcPlatoonLedgerClassName(
+            (string) ($fields['class_name'] ?? ''),
+            (string) ($fields['grade'] ?? '')
+        ),
         'grade' => $parts['grade'],
         'grade_label' => wwtcKitahLabel($parts['grade']) ?? $parts['grade'],
         'month' => $month,
@@ -1641,7 +1652,10 @@ function wwtcCliMakePlatoonGraphics(array $argv): int
         $className = (string) ($platoon['className'] ?? $platoon['class_name'] ?? '');
         $grade = (string) ($platoon['grade'] ?? '');
         $parts = wwtcNormalizeClassParts($className, $grade);
-        $label = wwtcPlatoonClassLabel($parts['grade'], $parts['className']);
+        // Store the name that still prints this label. "1-Minis 1" must not
+        // be saved as "1-Minis", or the page would fall back to the hyphen.
+        $storedClass = wwtcPlatoonLedgerClassName($className, $grade);
+        $label = wwtcPlatoonClassLabel($grade !== '' ? $grade : $parts['grade'], $storedClass);
         $job = [
             'schoolId' => $schoolId,
             'schoolName' => $schoolName,
@@ -1671,7 +1685,7 @@ function wwtcCliMakePlatoonGraphics(array $argv): int
                     'school_id' => $schoolId,
                     'school_name' => $schoolName,
                     'class_id' => (int) ($platoon['classId'] ?? $platoon['class_id'] ?? 0),
-                    'class_name' => $parts['className'],
+                    'class_name' => $storedClass,
                     'grade' => $parts['grade'],
                     'grade_label' => wwtcKitahLabel($parts['grade']) ?? $parts['grade'],
                     'year' => $year,

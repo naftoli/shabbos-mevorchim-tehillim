@@ -72,11 +72,106 @@ function wwtcParseGrade(string $raw): ?string
 }
 
 /**
+ * The whole string is one grade ("5", "Kitah Hei", "Pre-1A"), or null.
+ * A grade plus extra words is not a grade. parseGrade() is unanchored for
+ * Pre-1A and drops non-letters, so it is not used on a full class name.
+ */
+function wwtcStemIsGrade(string $stem): ?string
+{
+    $stem = trim($stem);
+    if ($stem === '') {
+        return null;
+    }
+    if (preg_match('/^pre\s*-?\s*1\s*-?\s*a$/i', $stem)) {
+        return 'pre1a';
+    }
+    if (!preg_match('/^(?:(?:kitah|kita|grade|class)\s+)?(\S+)$/i', $stem, $m)) {
+        return null;
+    }
+    $token = $m[1];
+    if (preg_match('/^(\d{1,2})(?:st|nd|rd|th)?$/i', $token, $num)) {
+        return (string) (int) $num[1];
+    }
+    if (!preg_match('/^[A-Za-z]+$/', $token)) {
+        return null;
+    }
+    $parsed = wwtcParseGrade($token);
+    if ($parsed === null || $parsed === 'pre1a') {
+        return null;
+    }
+    return $parsed;
+}
+
+/** Drop a final number only when it repeats this grade. "Minis 1" at grade 1 → "Minis". */
+function wwtcStripRepeatedGrade(string $section, string $grade): string
+{
+    $section = trim($section);
+    if (!preg_match('/^\d{1,2}$/', $grade)) {
+        return $section;
+    }
+    if (!preg_match('/^(.*?)(?:\s+|-)+(\d{1,2})$/', $section, $m)) {
+        return $section;
+    }
+    if ((string) (int) $m[2] !== (string) (int) $grade) {
+        return $section;
+    }
+    return trim($m[1]);
+}
+
+/**
+ * Grade prefix plus the rest of the name. "1-Minis 1" → grade 1, "Minis 1".
+ * "Pre-1A-Kindergarten Boys" → pre1a, "Kindergarten Boys".
+ *
+ * @return array{grade:string,section:string}|null
+ */
+function wwtcSplitClassSection(string $name): ?array
+{
+    if (preg_match_all('/\s*-\s*/', $name, $matches, PREG_OFFSET_CAPTURE)) {
+        $found = $matches[0];
+        for ($i = count($found) - 1; $i >= 0; $i--) {
+            $pos = (int) $found[$i][1];
+            $len = strlen($found[$i][0]);
+            $left = trim(substr($name, 0, $pos));
+            $right = trim(substr($name, $pos + $len));
+            $stemGrade = wwtcStemIsGrade($left);
+            if ($stemGrade === null || $right === '') {
+                continue;
+            }
+            return ['grade' => $stemGrade, 'section' => $right];
+        }
+    }
+    $words = $name === '' ? [] : explode(' ', $name);
+    $count = count($words);
+    for ($n = 1; $n < $count; $n++) {
+        $left = implode(' ', array_slice($words, 0, $n));
+        $stemGrade = wwtcStemIsGrade($left);
+        if ($stemGrade === null) {
+            continue;
+        }
+        $right = trim(implode(' ', array_slice($words, $n)));
+        if ($right === '') {
+            continue;
+        }
+        return ['grade' => $stemGrade, 'section' => $right];
+    }
+    return null;
+}
+
+/**
  * Canonical class name is "{grade}" or "{grade}-{section}", matching
  * GET /perfect-platoons (class_grade + class_sub). "Kitah Hei-B" and "5-B"
  * become the same key so an imported ledger does not queue a second graphic.
  *
- * @return array{grade:string,className:string,section:string}
+ * A one-word section ("5-B", "4-Boys", "Pre1a-Boys") stays on that key.
+ * "1-Minis 1" keeps "Minis" and drops the trailing 1, because that number
+ * only repeats the grade. "Pre1a-Kindergarten Boys" keeps both words.
+ * A name that is not a grade plus a section stays whole, so two Hebrew
+ * classes in one grade do not share a key.
+ *
+ * legacy: the section matched the old one-word pattern, so the label keeps
+ * its hyphen ("Kitah Hei-B"). Otherwise the label uses " · ".
+ *
+ * @return array{grade:string,className:string,section:string,legacy:bool,unparsed:bool}
  */
 function wwtcNormalizeClassParts(string $className, string $gradeRaw = ''): array
 {
@@ -84,9 +179,12 @@ function wwtcNormalizeClassParts(string $className, string $gradeRaw = ''): arra
     $gradeRaw = trim($gradeRaw);
     $grade = wwtcParseGrade($gradeRaw);
     $section = '';
+    $legacy = false;
+    $sawGradePrefix = false;
+    $sameGradeRemainder = false;
 
-    $applyStem = static function (string $stem, string $suffix) use (&$grade, &$section): bool {
-        $stemGrade = wwtcParseGrade($stem);
+    $applyStem = static function (string $stem, string $suffix) use (&$grade, &$section, &$legacy): bool {
+        $stemGrade = wwtcStemIsGrade($stem);
         if ($stemGrade === null) {
             return false;
         }
@@ -95,6 +193,7 @@ function wwtcNormalizeClassParts(string $className, string $gradeRaw = ''): arra
         }
         $grade = $grade ?? $stemGrade;
         $section = $suffix;
+        $legacy = true;
         return true;
     };
 
@@ -104,30 +203,108 @@ function wwtcNormalizeClassParts(string $className, string $gradeRaw = ''): arra
     if ($section === '' && preg_match('/^(.*)\s+([A-Za-z0-9]{1,12})$/', $className, $m)) {
         $applyStem($m[1], $m[2]);
     }
+    if ($section === '') {
+        $split = wwtcSplitClassSection($className);
+        if ($split !== null) {
+            $sawGradePrefix = true;
+            $grade = $grade ?? $split['grade'];
+            $resolved = $grade !== null ? $grade : $split['grade'];
+            $candidate = wwtcStripRepeatedGrade($split['section'], (string) $resolved);
+            $candidateGrade = wwtcStemIsGrade($candidate);
+            if ($candidate !== '' && $candidateGrade === null) {
+                $section = $candidate;
+            } elseif ($candidateGrade !== null && $candidateGrade === $resolved) {
+                $sameGradeRemainder = true;
+            }
+        }
+    }
     if ($grade === null) {
-        $grade = wwtcParseGrade($className);
+        $grade = wwtcStemIsGrade($className);
     }
     if ($grade === null) {
         $fallbackGrade = $gradeRaw !== '' ? $gradeRaw : $className;
         $fallbackClass = $className !== '' ? $className : $fallbackGrade;
-        return ['grade' => $fallbackGrade, 'className' => $fallbackClass, 'section' => ''];
+        return [
+            'grade' => $fallbackGrade,
+            'className' => $fallbackClass,
+            'section' => '',
+            'legacy' => false,
+            'unparsed' => false,
+        ];
     }
-    if ($section === '' && $className !== '' && wwtcParseGrade($className) === null && preg_match('/^[A-Za-z0-9]+$/', $className)) {
+    if ($section === '' && $className !== '' && wwtcStemIsGrade($className) === null && preg_match('/^[A-Za-z0-9]+$/', $className)) {
         $section = $className;
+        $legacy = true;
+    }
+    if (!$sawGradePrefix && $section === '' && $grade !== null && $className !== '' && wwtcStemIsGrade($className) === null) {
+        $candidate = wwtcStripRepeatedGrade($className, $grade);
+        if ($candidate !== '' && $candidate !== $className && wwtcStemIsGrade($candidate) === null) {
+            $section = $candidate;
+        }
+    }
+    if (!$sameGradeRemainder && $section === '' && $className !== '' && wwtcStemIsGrade($className) === null && $className !== $grade) {
+        return [
+            'grade' => $grade,
+            'className' => $className,
+            'section' => '',
+            'legacy' => false,
+            'unparsed' => true,
+        ];
     }
     $classOut = $section !== '' ? $grade . '-' . $section : $grade;
-    return ['grade' => $grade, 'className' => $classOut, 'section' => $section];
+    return [
+        'grade' => $grade,
+        'className' => $classOut,
+        'section' => $section,
+        'legacy' => $legacy && $section !== '',
+        'unparsed' => false,
+    ];
 }
 
-/** What the renderer prints: "Kitah Hei" or "Kitah Hei-B". No Kitah → the class name. */
+/**
+ * What the renderer prints. A one-word section keeps the hyphen it already
+ * had ("Kitah Hei-B", "Kitah Daled-Boys"). A section that used to be dropped
+ * — several words, or a trailing copy of the grade — joins with " · "
+ * ("Kitah Alef · Minis"). No Kitah name: a one-word class stays "pre1a-A";
+ * "Pre1a-Kindergarten Boys" keeps "Kindergarten Boys". A name that is not a
+ * grade plus a section is printed as itself.
+ */
 function wwtcPlatoonClassLabel(string $grade, string $className): string
 {
     $parts = wwtcNormalizeClassParts($className, $grade);
-    $kitah = wwtcKitahLabel($parts['grade']);
-    if ($kitah === null) {
+    if (!empty($parts['unparsed'])) {
         return $parts['className'] !== '' ? $parts['className'] : $parts['grade'];
     }
-    return $parts['section'] !== '' ? $kitah . '-' . $parts['section'] : $kitah;
+    $kitah = wwtcKitahLabel($parts['grade']);
+    if ($kitah === null) {
+        if ($parts['section'] !== '' && empty($parts['legacy'])) {
+            return $parts['section'];
+        }
+        return $parts['className'] !== '' ? $parts['className'] : $parts['grade'];
+    }
+    if ($parts['section'] === '') {
+        return $kitah;
+    }
+    $sep = !empty($parts['legacy']) ? '-' : ' · ';
+    return $kitah . $sep . $parts['section'];
+}
+
+/**
+ * Class name to store so a later page load prints the same label the poster
+ * was drawn with. One-word classes stay canonical ("Kitah Hei-B" → "5-B").
+ * "1-Minis 1" is kept whole: storing "1-Minis" would draw the old hyphen label.
+ */
+function wwtcPlatoonLedgerClassName(string $className, string $gradeRaw = ''): string
+{
+    $parts = wwtcNormalizeClassParts($className, $gradeRaw);
+    $gradeForLabel = trim($gradeRaw) !== '' ? trim($gradeRaw) : $parts['grade'];
+    $fromOriginal = wwtcPlatoonClassLabel($gradeForLabel, $className);
+    $fromCanonical = wwtcPlatoonClassLabel($parts['grade'], $parts['className']);
+    if ($fromOriginal === $fromCanonical) {
+        return $parts['className'];
+    }
+    $original = trim($className);
+    return $original !== '' ? $original : $parts['className'];
 }
 
 /**

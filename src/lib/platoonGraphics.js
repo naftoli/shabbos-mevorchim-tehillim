@@ -1,16 +1,15 @@
 // Office tabs, the public shape, and share/download for Perfect Platoon graphics.
 // Phone numbers are an office concern: toPublicSchools drops them.
 
-import { normalizeCampaignMonth, platoonClassLabel, kitahLabel } from './platoonGrade.js'
+import { normalizeCampaignMonth, normalizeClassParts, platoonClassLabel, kitahLabel } from './platoonGrade.js'
 import { compareSchoolGraphics, graphicSharePath } from './monthGraphics.js'
 
 export function graphicKey(row, year, month) {
   const schoolId = String(row.schoolId ?? row.school_id ?? '')
-  const className = String(row.className ?? row.class_name ?? '')
-  const grade = String(row.grade ?? '')
+  const parts = normalizeClassParts(row.className ?? row.class_name ?? '', row.grade ?? '')
   const y = String(row.year ?? row.campaign_year ?? year ?? '')
   const m = normalizeCampaignMonth(row.month ?? row.month_name ?? month ?? '')
-  return [schoolId, className, grade, y, m].join('\n').toLowerCase()
+  return [schoolId, parts.className, parts.grade, y, m].join('\n').toLowerCase()
 }
 
 /** Unsent graphics whose school already has a sent one this month are NEW. */

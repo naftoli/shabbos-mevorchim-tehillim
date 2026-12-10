@@ -33,7 +33,37 @@ test('grades 1–8 use the eight Kitah names, and Adar I is not Adar II', () => 
   assert.equal(grade.kitahLabel('pre1a'), null)
   assert.equal(grade.kitahLabel('9'), null)
   assert.equal(grade.platoonClassLabel('5', '5-B'), 'Kitah Hei-B')
+  assert.equal(grade.platoonClassLabel('4', '4-Boys'), 'Kitah Daled-Boys')
+  assert.equal(grade.platoonClassLabel('1', '1-Minis'), 'Kitah Alef-Minis')
+  assert.equal(grade.platoonClassLabel('Pre1a', 'Pre1a-Boys'), 'pre1a-Boys')
   assert.equal(grade.normalizeClassParts('Kitah Hei-B', '').className, '5-B')
+  assert.equal(grade.normalizeClassParts('1-A', '1').className, '1-A')
+  assert.equal(grade.normalizeClassParts('4-Boys', '4').className, '4-Boys')
+  assert.equal(grade.platoonClassLabel('1', '1-Minis 1'), 'Kitah Alef · Minis')
+  assert.equal(grade.platoonClassLabel('2', '2-Boys 2'), 'Kitah Beis · Boys')
+  assert.equal(grade.platoonClassLabel('2', '2-Minis 2'), 'Kitah Beis · Minis')
+  assert.equal(grade.platoonClassLabel('3', '3-Minis 3'), 'Kitah Gimmel · Minis')
+  assert.equal(grade.platoonClassLabel('5', '5-Juniors 5'), 'Kitah Hei · Juniors')
+  assert.equal(grade.platoonClassLabel('6', '6-Juniors 6'), 'Kitah Vov · Juniors')
+  assert.equal(grade.platoonClassLabel('7', '7-Boys 7'), 'Kitah Zayin · Boys')
+  assert.equal(grade.platoonClassLabel('Pre1a', 'Pre1a-Kindergarten Boys'), 'Kindergarten Boys')
+  assert.equal(grade.normalizeClassParts('1-Minis 1', '1').className, '1-Minis')
+  assert.equal(grade.normalizeClassParts('Pre1a-Kindergarten Boys', 'Pre1a').section, 'Kindergarten Boys')
+  assert.equal(grade.platoonClassLabel('5', 'הרב גולד'), 'הרב גולד')
+  assert.equal(grade.platoonClassLabel('5', '5-הרב גולד'), 'Kitah Hei · הרב גולד')
+  assert.equal(grade.ledgerClassName('Kitah Hei-B', ''), '5-B')
+  assert.equal(grade.ledgerClassName('1-Minis 1', '1'), '1-Minis 1')
+  const boysKey = graphics.graphicKey({ schoolId: 61, className: '2-Boys 2', grade: '2', year: 5786, month: 'Kislev' })
+  const minisKey = graphics.graphicKey({ schoolId: 61, className: '2-Minis 2', grade: '2', year: 5786, month: 'Kislev' })
+  assert.notEqual(boysKey, minisKey)
+  assert.equal(
+    graphics.graphicKey({ schoolId: 61, className: '2-Boys 2', grade: '2', year: 5786, month: 'Kislev' }),
+    graphics.graphicKey({ schoolId: 61, className: '2-Boys', grade: '2', year: 5786, month: 'Kislev' }),
+  )
+  assert.notEqual(
+    graphics.graphicKey({ schoolId: 61, className: '5-הרב א', grade: '5', year: 5786, month: 'Kislev' }),
+    graphics.graphicKey({ schoolId: 61, className: '5-הרב ב', grade: '5', year: 5786, month: 'Kislev' }),
+  )
   assert.equal(grade.normalizeCampaignMonth('Adar 1'), 'Adar I')
   assert.equal(grade.normalizeCampaignMonth('Adar 2'), 'Adar II')
   assert.equal(grade.normalizeCampaignMonth('Adar'), 'Adar')
