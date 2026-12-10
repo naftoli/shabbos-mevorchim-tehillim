@@ -3,6 +3,7 @@
 
 import { asset } from './asset.js'
 import layout from './graphicLayout.json'
+import { fitGraphicMonth, HEBREW_FONT } from './graphicMonth.js'
 import { DISPLAY_FONT as DISPLAY, ITALIC_FONT as ITALIC, graphicNameBox, packGraphicWords } from './graphicWords.js'
 import { downloadUrl, graphicDownloadName } from './platoonGraphics.js'
 
@@ -35,6 +36,19 @@ function paintWords(ctx, box, text, { fontFamily, scaleX, upper, capFraction, co
   }
 }
 
+function paintMonth(ctx, month) {
+  const paint = fitGraphicMonth(month)
+  if (!paint) return
+  ctx.save()
+  ctx.font = `700 ${paint.size}px ${HEBREW_FONT}`
+  ctx.fillStyle = paint.color
+  ctx.direction = 'rtl'
+  ctx.textAlign = 'right'
+  ctx.textBaseline = 'alphabetic'
+  ctx.fillText(paint.text, paint.right, paint.baseline)
+  ctx.restore()
+}
+
 function containLogo(ctx, image, box) {
   const side = ctx.canvas.width
   const bw = box.w * side
@@ -51,6 +65,7 @@ export async function downloadPoster({ school, graphic, month, year }) {
     await Promise.all([
       document.fonts.load('120px "Bebas Neue"'),
       document.fonts.load('italic 80px "Montserrat ExtraBold Italic"'),
+      document.fonts.load(`700 70px ${HEBREW_FONT}`),
     ])
   }
   const canvas = document.createElement('canvas')
@@ -65,6 +80,7 @@ export async function downloadPoster({ school, graphic, month, year }) {
     : asset('graphics/perfect-platoon-blank.jpg')
   const photo = await loadImage(background)
   if (photo) ctx.drawImage(photo, 0, 0, 1080, 1080)
+  paintMonth(ctx, month)
   const hasLogo = Boolean(school?.logo)
   const schoolName = school?.name || ''
   if (top) {

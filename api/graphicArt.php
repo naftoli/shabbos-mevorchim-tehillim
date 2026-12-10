@@ -3,9 +3,10 @@
 declare(strict_types=1);
 
 /**
- * Tab's finished square posters. The blank already has the border, the header,
- * and the numbered badge. This draws only the school name, the class label,
- * and the school logo, in the boxes measured from the finished samples.
+ * Tab's finished square posters. The blank already has the border, the
+ * "שבת מברכים" header, and the numbered badge. The Hebrew month is not in
+ * the art: this paints it, then the school name, the class label, and the
+ * school logo, in the boxes measured from the finished samples.
  *
  * Ties share a rank, so they use the same Top Base blank.
  */
@@ -40,13 +41,19 @@ function wwtcItalicFontPath(): string
     return dirname(__DIR__) . '/src/fonts/Montserrat-ExtraBoldItalic.ttf';
 }
 
+function wwtcHebrewFontPath(): string
+{
+    return dirname(__DIR__) . '/src/fonts/FbTkuma-Bold.ttf';
+}
+
 function wwtcFinishedArtReady(): bool
 {
     return is_file(wwtcTopBlankPath(1))
         && is_file(wwtcTopBlankPath(10))
         && is_file(wwtcPlatoonBlankPath())
         && is_file(wwtcDisplayFontPath())
-        && is_file(wwtcItalicFontPath());
+        && is_file(wwtcItalicFontPath())
+        && is_file(wwtcHebrewFontPath());
 }
 
 function wwtcTopBlankPath(int $rank): string
@@ -309,6 +316,90 @@ function wwtcPasteGraphicLogo($canvas, string $path, array $box): void
 }
 
 /**
+ * Same Hebrew spellings as MONTH_HEB in src/data/ladders.js.
+ * Adar I and Adar II stay distinct. The geresh is U+05F3.
+ */
+function wwtcHebrewMonthName(string $month): string
+{
+    if (function_exists('wwtcNormalizeCampaignMonth')) {
+        $month = wwtcNormalizeCampaignMonth($month);
+    }
+    $names = [
+        'Tishrei' => 'תשרי',
+        'Rosh Hashana' => 'ראש השנה',
+        'Yom Kippur' => 'יום כיפור',
+        'Cheshvan' => 'חשון',
+        'Kislev' => 'כסלו',
+        'Teves' => 'טבת',
+        'Shvat' => 'שבט',
+        'Adar' => 'אדר',
+        'Adar I' => 'אדר א׳',
+        'Adar II' => 'אדר ב׳',
+        'Nissan' => 'ניסן',
+        'Iyar' => 'אייר',
+        'Sivan' => 'סיון',
+        'Tammuz' => 'תמוז',
+        'Av' => 'אב',
+        'Elul' => 'אלול',
+    ];
+    return $names[$month] ?? '';
+}
+
+/** FreeType draws characters left to right, so a Hebrew word is reversed. */
+function wwtcReverseUtf8(string $text): string
+{
+    $chars = preg_split('//u', $text, -1, PREG_SPLIT_NO_EMPTY);
+    if (!is_array($chars)) {
+        return $text;
+    }
+    return implode('', array_reverse($chars));
+}
+
+/**
+ * Paint the Hebrew month into the gap left of "שבת מברכים".
+ * GD sizes fonts at 96 DPI, so 72/96 of the pixel size matches the browser.
+ */
+function wwtcDrawGraphicMonth($canvas, string $month): void
+{
+    $layout = wwtcGraphicLayout();
+    $spot = $layout['month'] ?? null;
+    if (!is_array($spot)) {
+        return;
+    }
+    $text = wwtcHebrewMonthName($month);
+    $font = wwtcHebrewFontPath();
+    if ($text === '' || !is_file($font)) {
+        return;
+    }
+    $right = (float) $spot['right'];
+    $baseline = (float) $spot['baseline'];
+    $maxWidth = $right - (float) $spot['minLeft'];
+    $size = ((float) $spot['size']) * 72 / 96;
+    $visual = wwtcReverseUtf8($text);
+    $width = wwtcFontInk($font, $size, $visual)['w'];
+    if ($width > $maxWidth && $width > 0) {
+        $size *= $maxWidth / $width;
+    }
+    $box = imagettfbbox($size, 0, $font, $visual);
+    if ($box === false) {
+        return;
+    }
+    $rgb = wwtcHexRgb((string) $layout['blue']);
+    $color = imagecolorallocate($canvas, $rgb[0], $rgb[1], $rgb[2]);
+    $maxX = max($box[0], $box[2], $box[4], $box[6]);
+    imagettftext(
+        $canvas,
+        $size,
+        0,
+        (int) round($right - $maxX),
+        (int) round($baseline),
+        $color,
+        $font,
+        $visual
+    );
+}
+
+/**
  * @return string written path
  */
 function wwtcRenderFinishedGraphic(array $job): string
@@ -338,6 +429,7 @@ function wwtcRenderFinishedGraphic(array $job): string
     imagealphablending($canvas, true);
     imagecopyresampled($canvas, $src, 0, 0, 0, 0, WWTC_PLATOON_GRAPHIC_PX, WWTC_PLATOON_GRAPHIC_PX, imagesx($src), imagesy($src));
     imagedestroy($src);
+    wwtcDrawGraphicMonth($canvas, (string) ($job['month'] ?? ''));
 
     $pitch = (float) ($layout['linePitch'] ?? 1.176);
     $navy = wwtcHexRgb((string) $layout['navy']);

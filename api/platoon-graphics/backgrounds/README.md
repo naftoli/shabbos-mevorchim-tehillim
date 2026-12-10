@@ -1,7 +1,11 @@
 # Month backgrounds
 
-Each Perfect Platoon graphic uses that month's background. The month name is
-already in the art, so Cheshvan cannot reuse Tishrei's file.
+The finished posters use the month-less blanks in `public/graphics/`. The
+renderer draws the Hebrew month into the header, so one blank serves every
+month.
+
+This folder is the older placeholder path, used only when those blanks are
+missing. Cheshvan then cannot reuse Tishrei's file.
 
 Put one image per month in this folder, named as `backgrounds.php` expects
 (`cheshvan.png`, `adar-i.png`, `adar-ii.png`, and the rest). PNG, JPEG, and

@@ -24,6 +24,8 @@ import {
 import { demoOfficePlatoonGraphics, demoMarkSchoolSent } from '../../src/lib/platoonGraphicsOfficeDemo.js'
 import { demoRaceSchools } from '../../src/services/api.js'
 import { CAMPAIGN_YEAR, CURRENT_MONTH } from '../../src/data/demo.js'
+import { MONTH_HEB } from '../../src/data/ladders.js'
+import { fitGraphicMonth } from '../../src/lib/graphicMonth.js'
 
 const memory = new Map()
 globalThis.sessionStorage = globalThis.sessionStorage || {
@@ -265,4 +267,27 @@ test('long school names are fitted inside their box on the 1080 square', () => {
   const php = readFileSync(new URL('../../api/graphicArt.php', import.meta.url), 'utf8')
   assert.match(php, /wwtcSchoolNameBox/)
   assert.equal(art.includes('overflow-hidden'), false)
+})
+
+test('the poster header uses the Hebrew month the app already has', () => {
+  assert.equal(fitGraphicMonth('Kislev').text, MONTH_HEB.Kislev)
+  assert.equal(fitGraphicMonth('Teves').text, MONTH_HEB.Teves)
+  assert.equal(fitGraphicMonth('Shvat').text, MONTH_HEB.Shvat)
+  assert.equal(fitGraphicMonth('Shevat').text, MONTH_HEB.Shvat)
+  assert.equal(fitGraphicMonth('Adar I').text, MONTH_HEB['Adar I'])
+  assert.equal(fitGraphicMonth('Adar II').text, MONTH_HEB['Adar II'])
+  assert.equal(fitGraphicMonth('Adar 2').text, MONTH_HEB['Adar II'])
+  assert.equal(fitGraphicMonth(''), null)
+  assert.equal(MONTH_HEB['Adar II'], 'אדר ב׳')
+  const php = readFileSync(new URL('../../api/graphicArt.php', import.meta.url), 'utf8')
+  for (const heb of Object.values(MONTH_HEB)) {
+    assert.ok(php.includes(heb), heb)
+  }
+  const art = readFileSync(new URL('../../src/components/MonthGraphicArt.jsx', import.meta.url), 'utf8')
+  const poster = readFileSync(new URL('../../src/lib/graphicPoster.js', import.meta.url), 'utf8')
+  assert.match(art, /fitGraphicMonth/)
+  assert.match(poster, /fitGraphicMonth/)
+  assert.match(php, /wwtcDrawGraphicMonth/)
+  assert.ok(layout.month.right > layout.month.minLeft)
+  assert.ok(layout.month.baseline > 0 && layout.month.size > 0)
 })

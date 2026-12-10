@@ -4,6 +4,7 @@
   "displayScaleX": 0.85,
   "italicScaleX": 0.85,
   "linePitch": 1.176,
+  "month": { "right": 467, "baseline": 170, "size": 70, "minLeft": 334 },
   "top": {
     "name": { "x": 0.065, "y": 0.26, "w": 0.374167, "h": 0.259583 },
     "nameColumn": { "x": 0.12, "y": 0.205, "w": 0.26, "h": 0.65 },
